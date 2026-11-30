@@ -1,0 +1,22 @@
+{
+  "name": "lemon-tasks",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Standalone Modular Task Tracker (Boards, Hero Performers, YouTube-style Comments, Task Links, Media Hub, Seasons Overview, Core Flows) for the Lemon Stack",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/The-Lemon-Team/lemon-tasks.git"
+  },
+  "scripts": {
+    "build:sdk": "npm --prefix packages/tasks-sdk run build",
+    "build:server": "npm --prefix server run build",
+    "build:web": "npm --prefix web run build",
+    "build": "npm run build:sdk && npm run build:server && npm run build:web",
+    "test:server": "npm --prefix server test",
+    "test:web": "npm --prefix web run test:ci",
+    "start:server": "npm --prefix server run start:dev",
+    "start:web": "npm --prefix web start",
+    "mcp:stdio": "npm --prefix server run mcp:stdio",
+    "mcp:http": "npm --prefix server run mcp:http"
+  }
+}

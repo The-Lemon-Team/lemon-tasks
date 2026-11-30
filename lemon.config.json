@@ -1,0 +1,26 @@
+{
+  "name": "lemon-tasks",
+  "version": "0.1.0",
+  "type": "task-tracker-module",
+  "ports": {
+    "web": 4230,
+    "api": 3030,
+    "mcp": 4330,
+    "postgres": 5444
+  },
+  "urls": {
+    "web": "http://localhost:4230",
+    "api": "http://localhost:3030/api",
+    "swagger": "http://localhost:3030/api/docs",
+    "mcp": "http://localhost:4330/mcp",
+    "healthCheckApi": "http://localhost:3030/api/health",
+    "healthCheckMcp": "http://localhost:4330/health",
+    "healthCheckWeb": "http://localhost:4230/"
+  },
+  "runtime": {
+    "frontend": "Angular 18 (Standalone)",
+    "backend": "NestJS",
+    "database": "PostgreSQL 15",
+    "themes": "@lemon/themes"
+  }
+}

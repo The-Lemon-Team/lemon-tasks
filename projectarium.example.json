@@ -1,0 +1,48 @@
+{
+  "$schema": "https://raw.githubusercontent.com/The-Lemon-Team/lemon-projectarium/master/schemas/projectarium.schema.json",
+  "projectName": "Lemon Tasks",
+  "projectSlug": "lemon-tasks",
+  "neuronWorkspace": "workspace.lemon-tasks",
+  "ports": {
+    "web": 4230,
+    "api": 3030,
+    "mcp": 4330,
+    "db": 5444
+  },
+  "environment": "production",
+  "networkMode": "local",
+  "apps": [
+    {
+      "appName": "Lemon Tasks API",
+      "port": 3030,
+      "healthUrl": "http://localhost:3030/api/health",
+      "framework": "NestJS + PostgreSQL 15 + Seasons/Media/Core Neurons",
+      "role": "api",
+      "description": "Standalone Task Tracker API: Kanban Boards, Task Links, YouTube-style Comments, Hero Diaries, Media & Seasons Sync"
+    },
+    {
+      "appName": "Lemon Tasks Web UI",
+      "port": 4230,
+      "healthUrl": "http://localhost:4230/",
+      "framework": "Angular 18 Standalone + Tailwind CSS + @lemon/tasks-ui",
+      "role": "web",
+      "description": "Trello/Jira-style Boards, Seasons Feed Overview, Hero Accounts & Exportable @lemon/tasks-ui Components"
+    },
+    {
+      "appName": "Lemon Tasks MCP",
+      "port": 4330,
+      "healthUrl": "http://localhost:4330/health",
+      "framework": "Node.js Streamable HTTP MCP",
+      "role": "mcp",
+      "description": "Lemon Tasks MCP Server (16 tools: boards, tasks, performers, comments, links, todos, diary, flows, timelines)"
+    },
+    {
+      "appName": "Lemon Tasks DB",
+      "port": 5444,
+      "healthUrl": "postgresql://localhost:5444/lemon_tasks_db",
+      "framework": "PostgreSQL 15",
+      "role": "db",
+      "description": "Standalone PostgreSQL database for boards, tasks, performers, links, comments, accounts, and activity diary"
+    }
+  ]
+}
