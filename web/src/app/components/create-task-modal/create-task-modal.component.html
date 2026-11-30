@@ -1,0 +1,139 @@
+<div
+  appModalOverlay
+  (dismissed)="close()"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="create-task-modal-title"
+  class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
+>
+  <div class="w-full max-w-xl rounded-2xl border border-slate-700 bg-slate-900 p-5 shadow-2xl">
+    <header class="flex items-center justify-between border-b border-slate-800 pb-3">
+      <h2 id="create-task-modal-title" class="text-sm font-bold text-white">
+        Новая задача на доске
+      </h2>
+      <button
+        type="button"
+        (click)="close()"
+        aria-label="Закрыть"
+        class="rounded-lg px-2 py-1 text-xs text-slate-400 hover:bg-slate-800 hover:text-white"
+      >
+        ✕
+      </button>
+    </header>
+
+    <form (ngSubmit)="submit()" class="mt-4 space-y-3 text-xs">
+      <label class="block">
+        <span class="text-slate-400">Название задачи</span>
+        <input
+          [(ngModel)]="title"
+          name="title"
+          required
+          placeholder="Например: Интегрировать диалоги в Feed-app"
+          class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+        />
+      </label>
+
+      <label class="block">
+        <span class="text-slate-400">Описание</span>
+        <textarea
+          [(ngModel)]="description"
+          name="description"
+          rows="3"
+          class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+        ></textarea>
+      </label>
+
+      <div class="grid grid-cols-3 gap-2.5">
+        <label class="block">
+          <span class="text-slate-400">Колонка</span>
+          <select [(ngModel)]="status" name="status" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-white">
+            <option value="BACKLOG">Бэклог</option>
+            <option value="TODO">К выполнению</option>
+            <option value="IN_PROGRESS">В работе</option>
+            <option value="IN_REVIEW">На проверке</option>
+            <option value="DONE">Готово</option>
+          </select>
+        </label>
+        <label class="block">
+          <span class="text-slate-400">Приоритет</span>
+          <select [(ngModel)]="priority" name="priority" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-white">
+            <option value="LOW">LOW</option>
+            <option value="MEDIUM">MEDIUM</option>
+            <option value="HIGH">HIGH</option>
+            <option value="CRITICAL">CRITICAL</option>
+          </select>
+        </label>
+        <label class="block">
+          <span class="text-slate-400">Тип</span>
+          <select [(ngModel)]="taskKind" name="taskKind" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-white">
+            <option value="TASK">TASK</option>
+            <option value="STORY">STORY</option>
+            <option value="BUG">BUG</option>
+            <option value="EPIC">EPIC</option>
+            <option value="FLOW_TASK">FLOW_TASK</option>
+          </select>
+        </label>
+      </div>
+
+      <div>
+        <span class="text-slate-400">Исполнители (герои)</span>
+        <div class="mt-1.5 flex flex-wrap gap-1.5">
+          @for (acc of accounts(); track acc.id) {
+            <button
+              type="button"
+              (click)="togglePerformer(acc.id)"
+              class="rounded-full border px-2.5 py-1 text-[11px] font-semibold transition"
+              [class]="selectedActorIds.includes(acc.id) ? 'border-amber-400 bg-amber-500/20 text-amber-200' : 'border-slate-700 bg-slate-950 text-slate-300'"
+            >
+              {{ acc.displayName }}
+            </button>
+          }
+        </div>
+      </div>
+
+      <div class="rounded-xl border border-slate-800 bg-slate-950/70 p-3 space-y-2">
+        <label class="block">
+          <span class="text-slate-400">Первый пункт чек-листа (опционально)</span>
+          <input
+            [(ngModel)]="firstTodo"
+            name="firstTodo"
+            placeholder="Например: Проверить контракт с lemon-core"
+            class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-white"
+          />
+        </label>
+        <label class="flex items-center gap-2 text-[11px] text-slate-300">
+          <input type="checkbox" [(ngModel)]="firstTodoReactive" name="firstTodoReactive" />
+          <span>⚡ Реактивный авто-триггер (lemon-core)</span>
+        </label>
+        @if (firstTodoReactive) {
+          <select [(ngModel)]="firstTodoTrigger" name="firstTodoTrigger" class="w-full rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-[11px] text-white">
+            <option value="FLOW_EVENT">FLOW_EVENT</option>
+            <option value="SERVICE_REGISTERED">SERVICE_REGISTERED</option>
+            <option value="HEALTHCHECK_PING">HEALTHCHECK_PING</option>
+            <option value="WORKER_TRIGGERED">WORKER_TRIGGERED</option>
+            <option value="BATCH_FLUSH">BATCH_FLUSH</option>
+          </select>
+        }
+      </div>
+
+      <label class="block">
+        <span class="text-slate-400">Теги (через запятую)</span>
+        <input
+          [(ngModel)]="tagsRaw"
+          name="tagsRaw"
+          placeholder="kanban, seasons, media"
+          class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-white"
+        />
+      </label>
+
+      <footer class="flex justify-end gap-2 border-t border-slate-800 pt-3">
+        <button type="button" (click)="close()" class="rounded-lg bg-slate-800 px-3 py-1.5 font-semibold text-slate-300 hover:bg-slate-700">
+          Отмена
+        </button>
+        <button type="submit" [disabled]="!title.trim()" class="rounded-lg bg-amber-500 px-4 py-1.5 font-bold text-slate-950 hover:bg-amber-400 disabled:opacity-40">
+          Создать задачу
+        </button>
+      </footer>
+    </form>
+  </div>
+</div>

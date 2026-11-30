@@ -1,0 +1,99 @@
+<section class="flex flex-col gap-4 rounded-2xl border border-slate-800 bg-slate-900/80 p-4">
+  <header class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+    <div>
+      <div class="flex items-center gap-2">
+        <span class="rounded bg-amber-500/20 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-300">
+          {{ '@' + diary().account.handle }}
+        </span>
+        @if (diary().account.actorId) {
+          <span class="rounded bg-indigo-500/20 px-2 py-0.5 font-mono text-[10px] text-indigo-300">
+            {{ diary().account.actorId }}
+          </span>
+        }
+        @if (diary().account.towerElement) {
+          <span class="rounded bg-emerald-500/20 px-2 py-0.5 font-mono text-[10px] text-emerald-300">
+            {{ diary().account.towerElement }}
+          </span>
+        }
+      </div>
+      <h3 class="mt-1 text-base font-bold text-white">
+        {{ diary().account.displayName }} · Дневник задач
+      </h3>
+      @if (diary().account.roleLabel) {
+        <p class="text-xs text-slate-400">{{ diary().account.roleLabel }}</p>
+      }
+    </div>
+
+    <div class="flex flex-wrap gap-2 text-center text-[11px]">
+      <div class="rounded-xl border border-slate-800 bg-slate-950/70 px-3 py-1.5">
+        <div class="font-bold text-amber-300">{{ diary().stats.assignedTotal }}</div>
+        <div class="text-[10px] text-slate-400">Задач</div>
+      </div>
+      <div class="rounded-xl border border-slate-800 bg-slate-950/70 px-3 py-1.5">
+        <div class="font-bold text-emerald-300">{{ diary().stats.assignedDone }}</div>
+        <div class="text-[10px] text-slate-400">Готово</div>
+      </div>
+      <div class="rounded-xl border border-slate-800 bg-slate-950/70 px-3 py-1.5">
+        <div class="font-bold text-sky-300">
+          {{ diary().stats.todosCompleted }}/{{ diary().stats.todosTotal }}
+        </div>
+        <div class="text-[10px] text-slate-400">Чек-листы</div>
+      </div>
+      <div class="rounded-xl border border-slate-800 bg-slate-950/70 px-3 py-1.5">
+        <div class="font-bold text-slate-200">{{ diary().stats.commentsCount }}</div>
+        <div class="text-[10px] text-slate-400">Комментов</div>
+      </div>
+    </div>
+  </header>
+
+  <div class="grid gap-4 lg:grid-cols-2">
+    <div class="flex flex-col gap-2">
+      <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400">
+        Назначенные задачи
+      </h4>
+      @for (task of diary().assignedTasks; track task.id) {
+        <button
+          type="button"
+          (click)="taskClicked.emit(task)"
+          class="flex items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-950/70 p-2.5 text-left hover:border-amber-400/50"
+        >
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <span class="font-mono text-[10px] font-bold text-amber-300">{{ task.key }}</span>
+              <span class="truncate text-xs font-semibold text-slate-100">{{ task.title }}</span>
+            </div>
+            <div class="mt-0.5 text-[10px] text-slate-400">
+              {{ task.status }} · {{ task.priority }}
+            </div>
+          </div>
+          <span class="shrink-0 text-[10px] text-slate-400">💬 {{ task.commentsCount }}</span>
+        </button>
+      }
+      @if (diary().assignedTasks.length === 0) {
+        <div class="rounded-xl border border-dashed border-slate-800 p-4 text-xs text-slate-500">
+          У героя пока нет назначенных задач.
+        </div>
+      }
+    </div>
+
+    <div class="flex flex-col gap-2">
+      <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400">
+        Лента активности и реплик
+      </h4>
+      @for (act of diary().activity.slice(0, 8); track act.id) {
+        <div class="rounded-xl border border-slate-800 bg-slate-950/60 p-2.5 text-xs">
+          <div class="flex items-center justify-between text-[10px] text-slate-400">
+            <span class="font-mono text-amber-300">{{ act.eventType }}</span>
+            <span>{{ act.createdAt | date:'dd.MM HH:mm' }}</span>
+          </div>
+          <p class="mt-1 text-slate-200">{{ act.summary }}</p>
+        </div>
+      }
+      @if (diary().activity.length === 0) {
+        <div class="rounded-xl border border-dashed border-slate-800 p-4 text-xs text-slate-500">
+          Событий активности пока нет.
+        </div>
+      }
+    </div>
+  </div>
+</section>
