@@ -1,0 +1,54 @@
+<a
+  [routerLink]="['/boards', board().slug || board().id]"
+  class="group relative block overflow-hidden rounded-lg border border-tile-border bg-tile shadow-tile transition-colors duration-150 hover:border-primary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+>
+  <span
+    aria-hidden="true"
+    data-test-id="board-cover-card-overlay"
+    class="pointer-events-none absolute inset-0 z-10 bg-black/20 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 group-active:bg-black/30 group-active:opacity-100"
+  ></span>
+
+  <div class="relative h-16 w-full overflow-hidden" [style.background]="cover().gradient">
+    @switch (cover().accentSvg) {
+      @case ('lemon') {
+        <div class="flex h-full w-full items-center justify-center opacity-90">
+          <div class="h-8 w-9 rounded-full bg-amber-200/80 shadow-md ring-2 ring-amber-100/70"></div>
+        </div>
+      }
+      @case ('sunset') {
+        <svg viewBox="0 0 320 96" class="h-full w-full opacity-45" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0 96 L0 64 L68 38 L128 62 L212 24 L276 58 L320 42 L320 96 Z" fill="rgba(15,23,42,0.72)" />
+        </svg>
+      }
+      @case ('mountains') {
+        <svg viewBox="0 0 320 96" class="h-full w-full opacity-55" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0 96 L0 54 L90 22 L155 56 L235 18 L320 52 L320 96 Z" fill="rgba(255,255,255,0.22)" />
+        </svg>
+      }
+      @case ('canopy') {
+        <svg viewBox="0 0 320 96" class="h-full w-full opacity-35" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0 78 Q80 30 160 66 T320 44 L320 96 L0 96 Z" fill="rgba(255,255,255,0.28)" />
+        </svg>
+      }
+    }
+    <div class="absolute right-2 top-1.5">
+      <span class="rounded bg-black/45 px-1.5 py-0.5 font-mono text-[9px] font-bold leading-none text-white backdrop-blur-sm">
+        {{ board().keyPrefix }}
+      </span>
+    </div>
+  </div>
+
+  <div class="flex items-center justify-between gap-2 border-t border-tile-border bg-tile px-2.5 py-2">
+    <div class="min-w-0">
+      <div class="truncate text-xs font-semibold text-text-main group-hover:text-primary">
+        {{ board().title }}
+      </div>
+      @if (showDescription() && board().description) {
+        <div class="truncate text-[10px] text-text-muted">{{ board().description }}</div>
+      }
+    </div>
+    <span class="shrink-0 rounded-full border border-tile-border bg-tile-subtle px-1.5 py-0.5 font-mono text-[10px] leading-none text-text-secondary">
+      {{ board().tasksCount }}
+    </span>
+  </div>
+</a>

@@ -1,0 +1,276 @@
+@if (task(); as currentTask) {
+  <div class="space-y-4">
+    <!-- Breadcrumbs & Back Button -->
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <nav aria-label="Breadcrumbs" class="breadcrumb text-xs">
+        <ol>
+          <li>
+            <a routerLink="/boards" class="font-semibold text-text-secondary underline-offset-2 hover:text-primary hover:underline">
+              Доски
+            </a>
+          </li>
+          <li>
+            <a
+              [routerLink]="['/boards', taskBoard()?.slug || currentTask.boardId]"
+              class="font-semibold text-text-secondary underline-offset-2 hover:text-primary hover:underline"
+            >
+              {{ taskBoard()?.title || currentTask.boardId }}
+            </a>
+          </li>
+          <li>
+            <a
+              [routerLink]="['/tasks', currentTask.key || currentTask.id]"
+              aria-current="page"
+              class="font-bold text-text-main"
+            >
+              {{ currentTask.key }}
+            </a>
+          </li>
+        </ol>
+      </nav>
+
+      <a
+        [routerLink]="['/boards', taskBoard()?.slug || currentTask.boardId]"
+        class="rounded-xl border border-control-border bg-control px-3 py-1.5 text-xs font-semibold text-text-secondary transition hover:bg-control-hover hover:text-text-main"
+      >
+        ← Назад к доске
+      </a>
+    </div>
+
+    <!-- Main Task Card -->
+    <section class="floating-card overflow-hidden rounded-2xl">
+      <header class="flex flex-wrap items-center justify-between gap-2 border-b border-tile-border bg-canvas/80 px-5 py-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="rounded border border-primary-border bg-primary-container px-2 py-0.5 font-mono text-xs font-bold text-primary">
+            {{ currentTask.key }}
+          </span>
+          <span class="rounded border border-tile-border bg-tile-subtle px-2 py-0.5 text-[11px] font-semibold text-text-secondary">
+            {{ currentTask.status }}
+          </span>
+          <span class="rounded border border-info/30 bg-info/15 px-2 py-0.5 text-[11px] font-semibold text-info">
+            {{ currentTask.priority }}
+          </span>
+          <span class="font-mono text-[11px] uppercase text-text-muted">{{ currentTask.taskKind }}</span>
+        </div>
+
+        <div class="flex items-center gap-2 text-xs">
+          <button type="button" (click)="editing.set(!editing())" class="rounded-lg border border-control-border bg-control px-2.5 py-1 font-semibold text-text-main hover:bg-control-hover">
+            {{ editing() ? 'Отмена правки' : 'Редактировать' }}
+          </button>
+          <button type="button" (click)="deleteCurrentTask()" class="rounded-lg border border-danger/35 bg-danger/15 px-2.5 py-1 font-semibold text-danger hover:bg-danger/25">
+            Удалить
+          </button>
+        </div>
+      </header>
+
+      <div class="grid gap-5 p-5 lg:grid-cols-12">
+        <div class="space-y-4 lg:col-span-7">
+          @if (editing()) {
+            <div class="space-y-2.5 rounded-xl border border-tile-border bg-tile-subtle p-3 text-xs">
+              <input [(ngModel)]="editTitle" class="w-full rounded-lg border border-control-border bg-control px-3 py-1.5 font-bold text-text-main" />
+              <textarea [(ngModel)]="editDescription" rows="3" class="w-full rounded-lg border border-control-border bg-control px-3 py-1.5 text-text-main"></textarea>
+              <div class="grid grid-cols-2 gap-2">
+                <select [(ngModel)]="editStatus" class="rounded-lg border border-control-border bg-control px-2 py-1.5 text-text-main">
+                  @for (c of taskBoard()?.columns ?? []; track c.id) {
+                    <option [value]="c.id">{{ c.title }}</option>
+                  }
+                </select>
+                <select [(ngModel)]="editPriority" class="rounded-lg border border-control-border bg-control px-2 py-1.5 text-text-main">
+                  <option value="LOW">LOW</option>
+                  <option value="MEDIUM">MEDIUM</option>
+                  <option value="HIGH">HIGH</option>
+                  <option value="CRITICAL">CRITICAL</option>
+                </select>
+              </div>
+              <button type="button" (click)="saveEdits()" class="rounded-lg bg-primary px-3 py-1.5 font-bold text-on-primary">
+                Сохранить изменения
+              </button>
+            </div>
+          } @else {
+            <div>
+              <h2 class="text-lg font-extrabold text-text-main">{{ currentTask.title }}</h2>
+              <p class="mt-2 whitespace-pre-line text-xs leading-relaxed text-text-secondary">
+                {{ currentTask.description || 'Описание отсутствует.' }}
+              </p>
+            </div>
+          }
+
+          <!-- Checklist & Reactive Todos -->
+          <section class="rounded-xl border border-tile-border bg-tile-subtle/80 p-3.5">
+            <h3 class="text-xs font-bold text-text-main">Чек-лист &amp; Реактивные задачи ({{ currentTask.todoItems.length }})</h3>
+            <div class="mt-2">
+              <lemon-task-todo-checklist
+                [items]="currentTask.todoItems"
+                [accounts]="api.accounts()"
+                (todoToggled)="api.toggleTodo(currentTask.id, $event)"
+                (todosReordered)="reorderTodos($event)"
+                (todoAssigneesChanged)="updateTodoAssignees($event)"
+              />
+            </div>
+            <div class="mt-2.5 flex flex-wrap items-center gap-1.5 text-xs">
+              <input [(ngModel)]="newTodoTitle" (keyup.enter)="addTodo()" placeholder="Новый пункт чек-листа..." class="min-w-[180px] flex-1 rounded-lg border border-control-border bg-control px-2.5 py-1 text-text-main" />
+              <lemon-themed-select
+                [options]="todoAssigneeOptions()"
+                [value]="newTodoAssigneeId"
+                [searchable]="true"
+                [compact]="true"
+                align="right"
+                panelWidthClass="w-64"
+                placeholder="Герой"
+                (valueChange)="newTodoAssigneeId = $event || ''"
+              />
+              <label class="flex items-center gap-1 text-[11px] text-text-secondary">
+                <input type="checkbox" [(ngModel)]="newTodoReactive" /> ⚡
+              </label>
+              @if (newTodoReactive) {
+                <select [(ngModel)]="newTodoTrigger" class="rounded-lg border border-control-border bg-control px-1.5 py-1 text-[10px] text-text-main">
+                  <option value="FLOW_EVENT">FLOW_EVENT</option>
+                  <option value="SERVICE_REGISTERED">SERVICE_REGISTERED</option>
+                  <option value="HEALTHCHECK_PING">HEALTHCHECK_PING</option>
+                </select>
+              }
+              <button type="button" (click)="addTodo()" [disabled]="!newTodoTitle.trim()" class="rounded-lg border border-control-border bg-control px-2.5 py-1 font-semibold text-primary hover:bg-control-hover disabled:opacity-40">
+                + Пункт
+              </button>
+            </div>
+          </section>
+
+          <!-- Media Hub -->
+          <section class="rounded-xl border border-tile-border bg-tile-subtle/80 p-3.5">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-bold text-text-main">Медиа (Media Hub Neurons)</h3>
+              <label class="cursor-pointer rounded-lg border border-info/30 bg-info/15 px-2.5 py-1 text-[11px] font-semibold text-info hover:bg-info/25">
+                + Загрузить файл
+                <input type="file" (change)="onFileSelected($event)" class="hidden" />
+              </label>
+            </div>
+            @if (currentTask.mediaAttachments.length > 0) {
+              <div class="mt-2 grid grid-cols-2 gap-2">
+                @for (m of currentTask.mediaAttachments; track m.id) {
+                  <a [href]="m.url" target="_blank" class="platform-tile platform-tile-hover flex items-center gap-2 p-2 text-[11px] text-text-main">
+                    <span>📎</span>
+                    <span class="truncate">{{ m.filename || m.url }}</span>
+                  </a>
+                }
+              </div>
+            } @else {
+              <p class="mt-1.5 text-[11px] text-text-muted">Вложений пока нет.</p>
+            }
+          </section>
+
+          <!-- Comments -->
+          <lemon-task-comments
+            [comments]="currentTask.comments"
+            [activeAccount]="api.activeAccount()"
+            (commentSubmitted)="api.addComment(currentTask.id, $event.body, $event.parentCommentId)"
+            (likeToggled)="api.toggleCommentLike($event)"
+            (pinToggled)="api.toggleCommentPin($event.commentId, $event.isPinned)"
+            (commentDeleted)="api.deleteComment($event)"
+          />
+        </div>
+
+        <aside class="space-y-4 lg:col-span-5">
+          <!-- Performers -->
+          <section class="rounded-xl border border-tile-border bg-tile-subtle/80 p-3.5 text-xs">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="font-bold text-text-main">Исполнители (Герои)</h3>
+              <lemon-hero-avatar-stack
+                [heroes]="performerStack()"
+                [maxVisible]="5"
+                size="xs"
+              />
+            </div>
+            <div class="mt-2 flex flex-wrap gap-2">
+              @for (p of currentTask.performers; track p.accountId) {
+                <span class="inline-flex items-center gap-1.5 rounded-full border border-tile-border bg-tile px-2 py-0.5 text-[11px] text-text-main shadow-sm">
+                  <lemon-actor-avatar
+                    [avatar]="performerAvatarIcon(p)"
+                    [imageUrl]="performerAvatarImage(p)"
+                    [displayName]="p.displayName"
+                    containerClass="h-5 w-5 rounded-full border border-tile-border"
+                  />
+                  <span class="font-medium">{{ p.displayName }}</span>
+                  <span class="text-[9px] font-bold text-primary">{{ p.role }}</span>
+                  <button type="button" (click)="api.removePerformer(currentTask.id, p.accountId)" class="text-text-muted hover:text-danger">✕</button>
+                </span>
+              }
+            </div>
+            @if (unassignedAccounts().length > 0) {
+              <div class="mt-2.5 flex items-center gap-1.5">
+                <lemon-themed-select
+                  class="flex-1"
+                  [options]="unassignedHeroOptions()"
+                  [value]="selectedPerformerId || null"
+                  [searchable]="true"
+                  [compact]="true"
+                  placeholder="Выбрать героя..."
+                  searchPlaceholder="Найти героя..."
+                  align="right"
+                  panelWidthClass="w-72"
+                  (valueChange)="selectedPerformerId = $event || ''"
+                />
+                <button type="button" (click)="addPerformer()" [disabled]="!selectedPerformerId" class="rounded-lg border border-primary-border bg-primary-container px-2.5 py-1 text-[11px] font-semibold text-primary disabled:opacity-40">
+                  + Герой
+                </button>
+              </div>
+            }
+          </section>
+
+          <!-- Linked Tasks -->
+          <section class="rounded-xl border border-tile-border bg-tile-subtle/80 p-3.5 text-xs">
+            <h3 class="font-bold text-text-main">Связанные задачи ({{ currentTask.links.length }})</h3>
+            <div class="mt-2 space-y-1.5">
+              @for (l of currentTask.links; track l.id) {
+                <div class="flex items-center justify-between gap-2 rounded-lg border border-tile-border bg-tile px-2.5 py-1.5 text-[11px]">
+                  <a [routerLink]="['/tasks', l.peerTask?.key || l.peerTask?.id || l.targetTaskId]" class="min-w-0 hover:underline">
+                    <span class="font-mono text-[10px] font-bold text-primary">{{ l.linkType }}</span>
+                    <span class="ml-1.5 font-semibold text-text-main">{{ l.peerTask?.key }} · {{ l.peerTask?.title }}</span>
+                  </a>
+                  <button type="button" (click)="api.unlinkTask(currentTask.id, l.id)" class="text-text-muted hover:text-danger">✕</button>
+                </div>
+              }
+            </div>
+            <div class="mt-2 flex gap-1.5">
+              <select [(ngModel)]="linkType" class="rounded-lg border border-control-border bg-control px-1.5 py-1 text-[10px] text-text-main">
+                <option value="RELATES_TO">RELATES_TO</option>
+                <option value="SUBTASK">SUBTASK</option>
+                <option value="BLOCKS">BLOCKS</option>
+                <option value="BLOCKED_BY">BLOCKED_BY</option>
+              </select>
+              <select [(ngModel)]="linkTargetId" class="flex-1 rounded-lg border border-control-border bg-control px-2 py-1 text-[10px] text-text-main">
+                <option value="">Привязать задачу...</option>
+                @for (other of linkableTasks(); track other.id) {
+                  <option [value]="other.id">{{ other.key }} · {{ other.title }}</option>
+                }
+              </select>
+              <button type="button" (click)="addLink()" [disabled]="!linkTargetId" class="rounded-lg border border-control-border bg-control px-2 py-1 text-[10px] font-semibold text-text-main disabled:opacity-40">
+                🔗
+              </button>
+            </div>
+          </section>
+
+          <!-- Lemon Stack Bridges -->
+          <section class="space-y-2 rounded-xl border border-tile-border bg-tile-subtle/80 p-3.5 text-xs">
+            <h3 class="font-bold text-text-main">Интеграции Lemon Stack</h3>
+            <button type="button" (click)="syncSeasons()" class="w-full rounded-lg border border-success/35 bg-success/15 px-3 py-1.5 text-left font-semibold text-success hover:bg-success/25">
+              🌱 Синхронизировать в Lemon Seasons (feed-app)
+            </button>
+            <button type="button" (click)="triggerImpulse()" class="w-full rounded-lg border border-primary-border bg-primary-container px-3 py-1.5 text-left font-semibold text-primary hover:opacity-90">
+              ⚡ Послать импульс lemon-core (FLOW_EVENT)
+            </button>
+            <div class="flex gap-1.5 pt-1">
+              <input [(ngModel)]="timelineBoardId" class="flex-1 rounded-lg border border-control-border bg-control px-2 py-1 text-[11px] text-text-main" placeholder="board-global-day" />
+              <button type="button" (click)="shareTimeline()" class="rounded-lg border border-info/35 bg-info/15 px-2.5 py-1 text-[11px] font-semibold text-info hover:bg-info/25">
+                🕒 В TimeLines
+              </button>
+            </div>
+          </section>
+        </aside>
+      </div>
+    </section>
+  </div>
+} @else {
+  <div class="rounded-2xl border border-panel-border bg-panel p-8 text-center text-xs text-text-muted">
+    Загрузка задачи...
+  </div>
+}

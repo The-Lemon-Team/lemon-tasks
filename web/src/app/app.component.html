@@ -1,254 +1,167 @@
-<div class="mx-auto max-w-[1560px] px-4 py-5">
-  <!-- Top Bar -->
-  <header class="floating-card flex flex-wrap items-center justify-between gap-4 rounded-2xl p-4">
-    <div>
+<div
+  [class]="
+    isBoardWorkspace()
+      ? 'relative isolate flex h-dvh flex-col overflow-hidden bg-platform'
+      : 'relative isolate flex min-h-dvh flex-col bg-platform'
+  "
+>
+  @if (!isBoardWorkspace() && themeBg.isProjectBackgroundActive()) {
+    <lemon-board-background-layer
+      data-test-id="project-background-layer"
+      [config]="themeBg.projectBackground()"
+      class="fixed inset-0 z-0"
+    />
+  }
+
+  <!-- Compact Trello-style Top Bar -->
+  <header class="relative z-10 shrink-0 border-b border-panel-border bg-panel/95 px-3 py-1.5">
+    <div
+      class="flex flex-wrap items-center justify-between gap-2"
+      [class]="isBoardWorkspace() ? 'w-full' : 'mx-auto max-w-[1040px]'"
+    >
       <div class="flex flex-wrap items-center gap-2">
-        <span class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-primary-border bg-primary-container text-sm font-black text-primary">
+        <a
+          routerLink="/boards"
+          class="inline-flex h-7 w-7 items-center justify-center rounded-md border border-primary-border bg-primary-container text-xs font-black text-primary transition hover:opacity-90"
+          title="Все доски (Trello)"
+        >
           🍋
-        </span>
-        <h1 class="text-lg font-extrabold tracking-tight text-primary">Lemon Tasks</h1>
+        </a>
+        <a routerLink="/boards" class="text-sm font-extrabold tracking-tight text-primary hover:underline">
+          Lemon Tasks
+        </a>
         <span
-          class="rounded-full border px-2.5 py-0.5 text-[10px] font-semibold"
+          class="rounded-full border px-2 py-0.5 text-[10px] font-semibold leading-none"
           [class]="api.sseConnected() ? 'border-success/40 bg-success/15 text-success' : 'border-tile-border bg-tile-muted text-text-muted'"
         >
-          {{ api.sseConnected() ? 'SSE LIVE' : 'REST MODE' }}
+          {{ api.sseConnected() ? 'SSE LIVE' : 'REST' }}
         </span>
-      </div>
-      <p class="mt-0.5 text-xs text-text-secondary">
-        Независимый модульный таск-трекер Lemon Stack: Trello-доски, герои, YouTube-комментарии, связи задач, Media Hub &amp; Seasons
-      </p>
-    </div>
-
-    <div class="flex flex-wrap items-center gap-2 text-xs">
-      <!-- @lemon/themes Switcher (Atom / Slate + System / Light / Dark) -->
-      <div class="flex items-center gap-1 rounded-xl border border-control-border bg-control px-2 py-1">
-        <select
-          aria-label="Палитра темы"
-          [ngModel]="themePalette()"
-          (ngModelChange)="setThemePalette($event)"
-          class="bg-transparent text-[11px] font-semibold text-text-main focus:outline-none"
+        <a
+          routerLink="/boards"
+          class="rounded-lg border border-control-border bg-control px-2.5 py-1 text-xs font-semibold text-text-secondary transition hover:border-control-border-hover hover:bg-control-hover hover:text-text-main"
         >
-          <option value="atom" class="bg-panel text-text-main">Atom</option>
-          <option value="slate" class="bg-panel text-text-main">Slate</option>
-        </select>
-        <span class="text-text-dim">|</span>
-        <select
-          aria-label="Режим темы"
-          [ngModel]="themeModePref()"
-          (ngModelChange)="setThemeMode($event)"
-          class="bg-transparent text-[11px] font-semibold text-primary focus:outline-none"
-        >
-          <option value="system" class="bg-panel text-text-main">Auto</option>
-          <option value="dark" class="bg-panel text-text-main">Dark</option>
-          <option value="light" class="bg-panel text-text-main">Light</option>
-        </select>
+          🗂 Доски
+        </a>
       </div>
 
-      <label class="flex items-center gap-1.5 rounded-xl border border-control-border bg-control px-2.5 py-1">
-        <span class="text-[10px] text-text-muted">Герой:</span>
-        <select
-          [ngModel]="api.activeAccountId()"
-          (ngModelChange)="onAccountChanged($event)"
-          class="bg-transparent font-semibold text-primary focus:outline-none"
-        >
-          @for (acc of api.accounts(); track acc.id) {
-            <option [value]="acc.id" class="bg-panel text-text-main">{{ acc.displayName }}</option>
-          }
-        </select>
-      </label>
+      <div class="flex flex-wrap items-center gap-1.5 text-xs">
+        <!-- @lemon/themes Switcher -->
+        <div class="flex items-center gap-1 rounded-lg border border-control-border bg-control px-2 py-1">
+          <select
+            aria-label="Палитра темы"
+            [ngModel]="themePalette()"
+            (ngModelChange)="setThemePalette($event)"
+            class="bg-transparent text-[11px] font-semibold text-text-main focus:outline-none"
+          >
+            <option value="atom" class="bg-panel text-text-main">Atom</option>
+            <option value="slate" class="bg-panel text-text-main">Slate</option>
+          </select>
+          <span class="text-text-dim">|</span>
+          <select
+            aria-label="Режим темы"
+            [ngModel]="themeModePref()"
+            (ngModelChange)="setThemeMode($event)"
+            class="bg-transparent text-[11px] font-semibold text-primary focus:outline-none"
+          >
+            <option value="system" class="bg-panel text-text-main">Auto</option>
+            <option value="dark" class="bg-panel text-text-main">Dark</option>
+            <option value="light" class="bg-panel text-text-main">Light</option>
+          </select>
+        </div>
 
-      <button type="button" (click)="bindAccountOpen.set(true)" class="rounded-xl border border-control-border bg-control px-3 py-1.5 font-semibold text-text-main transition hover:border-control-border-hover hover:bg-control-hover">
-        + Аккаунт героя
-      </button>
-      <button type="button" (click)="createBoardOpen.set(true)" class="rounded-xl border border-control-border bg-control px-3 py-1.5 font-semibold text-text-main transition hover:border-control-border-hover hover:bg-control-hover">
-        + Доска
-      </button>
-      <button type="button" (click)="createTaskColumn.set('TODO')" class="rounded-xl bg-primary px-3.5 py-1.5 font-bold text-on-primary shadow-sm transition hover:opacity-90">
-        + Задача
-      </button>
+        <button
+          type="button"
+          data-test-id="project-patterns-picker-trigger"
+          (click)="themeBg.projectModalOpen.set(true)"
+          class="inline-flex items-center gap-1 rounded-lg border border-control-border bg-control px-2 py-1 text-[11px] font-semibold text-text-main transition hover:border-control-border-hover hover:bg-control-hover"
+          title="Тема фона всего проекта (холмы, города, горы, кибер-сити)"
+        >
+          <span aria-hidden="true">{{ themeBg.activeProjectPattern().icon }}</span>
+          <span>{{ themeBg.isProjectBackgroundActive() ? themeBg.activeProjectPattern().shortName : 'Фон' }}</span>
+        </button>
+
+        <lemon-themed-select
+          [options]="heroAccountOptions()"
+          [value]="api.activeAccountId()"
+          [searchable]="true"
+          [compact]="true"
+          prefixLabel="Герой:"
+          placeholder="Выбрать героя..."
+          searchPlaceholder="Поиск среди героев..."
+          align="right"
+          panelWidthClass="w-72"
+          ariaLabel="Активный герой"
+          footerActionLabel="+ Привязать аккаунт героя"
+          (valueChange)="onAccountChanged($event)"
+          (footerAction)="api.bindAccountModalOpen.set(true)"
+        />
+
+        <button
+          type="button"
+          (click)="api.bindAccountModalOpen.set(true)"
+          class="rounded-lg border border-control-border bg-control px-2.5 py-1 font-semibold text-text-main transition hover:border-control-border-hover hover:bg-control-hover"
+        >
+          + Аккаунт
+        </button>
+        <button
+          type="button"
+          (click)="api.createBoardModalOpen.set(true)"
+          class="rounded-lg bg-primary px-3 py-1 font-bold text-on-primary shadow-sm transition hover:opacity-90"
+        >
+          + Доска
+        </button>
+      </div>
     </div>
   </header>
 
-  @if (statusMessage()) {
-    <div class="mt-3 rounded-xl border border-success/40 bg-success/15 px-4 py-2 text-xs text-success">
-      {{ statusMessage() }}
+  @if (api.statusMessage()) {
+    <div
+      class="relative z-10 shrink-0 border-b border-success/40 bg-success/15 px-3 py-1.5 text-xs text-success"
+      [class]="isBoardWorkspace() ? 'w-full' : 'mx-auto mt-3 w-full max-w-[1040px] rounded-xl border'"
+    >
+      {{ api.statusMessage() }}
     </div>
   }
   @if (api.error()) {
-    <div class="mt-3 rounded-xl border border-danger/40 bg-danger/15 px-4 py-2 text-xs text-danger">
+    <div
+      class="relative z-10 shrink-0 border-b border-danger/40 bg-danger/15 px-3 py-1.5 text-xs text-danger"
+      [class]="isBoardWorkspace() ? 'w-full' : 'mx-auto mt-3 w-full max-w-[1040px] rounded-xl border'"
+    >
       {{ api.error() }}
     </div>
   }
 
-  <!-- Board Switcher & View Tabs -->
-  <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
-    <div class="flex flex-wrap items-center gap-1.5">
-      @for (b of api.boards(); track b.id) {
-        <button
-          type="button"
-          (click)="selectBoard(b.id)"
-          class="rounded-xl border px-3 py-1.5 text-xs font-bold transition"
-          [class]="api.activeBoardId() === b.id ? 'border-primary bg-primary text-on-primary shadow-sm' : 'border-tile-border bg-tile text-text-secondary hover:border-tile-border-hover hover:text-text-main'"
-        >
-          {{ b.keyPrefix }} · {{ b.title }} ({{ b.tasksCount }})
-        </button>
-      }
-    </div>
-
-    <nav class="flex flex-wrap items-center gap-1.5 text-xs">
-      <button type="button" (click)="viewMode.set('BOARD')" class="rounded-xl border px-3 py-1.5 font-bold transition" [class]="viewMode() === 'BOARD' ? 'border-primary-border bg-primary-container text-primary' : 'border-tile-border bg-tile text-text-secondary hover:text-text-main'">
-        Доска (Trello)
-      </button>
-      <button type="button" (click)="viewMode.set('LIST')" class="rounded-xl border px-3 py-1.5 font-bold transition" [class]="viewMode() === 'LIST' ? 'border-primary-border bg-primary-container text-primary' : 'border-tile-border bg-tile text-text-secondary hover:text-text-main'">
-        Список ({{ filteredTasks().length }})
-      </button>
-      <button type="button" (click)="openDiaryTab()" class="rounded-xl border px-3 py-1.5 font-bold transition" [class]="viewMode() === 'DIARY' ? 'border-primary-border bg-primary-container text-primary' : 'border-tile-border bg-tile text-text-secondary hover:text-text-main'">
-        Дневник героя
-      </button>
-      <button type="button" (click)="openSeasonsTab()" class="rounded-xl border px-3 py-1.5 font-bold transition" [class]="viewMode() === 'SEASONS' ? 'border-primary-border bg-primary-container text-primary' : 'border-tile-border bg-tile text-text-secondary hover:text-text-main'">
-        Seasons Feed-App
-      </button>
-    </nav>
-  </div>
-
-  <!-- Search & Performer Filter -->
-  <div class="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-panel-border bg-panel/90 p-2.5 text-xs shadow-sm">
-    <input
-      [ngModel]="searchQuery()"
-      (ngModelChange)="searchQuery.set($event)"
-      placeholder="Поиск по ключу, названию или тегам..."
-      class="min-w-[220px] flex-1 rounded-lg border border-control-border bg-control px-3 py-1.5 text-text-main placeholder:text-text-muted focus:border-primary focus:outline-none"
-    />
-    <select
-      [ngModel]="performerFilter()"
-      (ngModelChange)="performerFilter.set($event)"
-      class="rounded-lg border border-control-border bg-control px-2.5 py-1.5 text-text-main focus:border-primary focus:outline-none"
-    >
-      <option value="">Все исполнители</option>
-      @for (acc of api.accounts(); track acc.id) {
-        <option [value]="acc.id">{{ acc.displayName }}</option>
-      }
-    </select>
-  </div>
-
-  <!-- Main Workspace -->
-  <main class="mt-4">
-    @if (viewMode() === 'BOARD' && api.activeBoard(); as board) {
-      <lemon-tasks-board
-        [board]="board"
-        [tasks]="filteredTasks()"
-        [selectedTaskId]="api.selectedTask()?.id ?? null"
-        (taskSelected)="openTaskFromCard($event)"
-        (addTaskInColumn)="createTaskColumn.set($event)"
-        (taskMoved)="handleMoveTask($event)"
-      />
-    }
-
-    @if (viewMode() === 'LIST') {
-      <div class="space-y-2">
-        @for (t of filteredTasks(); track t.id) {
-          <button type="button" (click)="openTaskFromCard(t)" class="platform-tile platform-tile-hover flex w-full items-center justify-between gap-3 px-4 py-3 text-left">
-            <div class="flex min-w-0 items-center gap-3">
-              <span class="rounded border border-tile-border bg-tile-subtle px-2 py-0.5 font-mono text-xs font-bold text-primary">{{ t.key }}</span>
-              <span class="truncate text-xs font-bold text-text-main">{{ t.title }}</span>
-            </div>
-            <div class="flex shrink-0 items-center gap-2 text-[11px] text-text-muted">
-              <div class="flex items-center gap-1">
-                @for (p of t.performers.slice(0, 3); track p.accountId) {
-                  <span class="inline-flex h-5 w-5 items-center justify-center rounded-full border border-primary-border bg-primary-container text-[9px] font-bold text-primary" [title]="p.displayName">
-                    {{ p.displayName.slice(0, 2).toUpperCase() }}
-                  </span>
-                }
-              </div>
-              <span>{{ t.status }}</span>
-              <span>· {{ t.priority }}</span>
-              <span>· 💬 {{ t.commentsCount }}</span>
-            </div>
-          </button>
-        }
-      </div>
-    }
-
-    @if (viewMode() === 'DIARY' && api.activeDiary(); as diary) {
-      <lemon-hero-task-diary [diary]="diary" (taskClicked)="openTaskFromCard($event)" />
-    }
-
-    @if (viewMode() === 'SEASONS' && api.seasonsOverview(); as ov) {
-      <section class="rounded-2xl border border-panel-border bg-panel p-4 text-xs shadow-panel">
-        <header class="flex items-center justify-between border-b border-tile-border pb-3">
-          <div>
-            <h2 class="text-sm font-bold text-text-main">Обзор задач для Lemon Seasons (feed-app)</h2>
-            <p class="text-text-secondary">Stream: {{ ov.streamSlug }} · Feed: {{ ov.feedSlug }}</p>
-          </div>
-          <span class="rounded-full border px-2.5 py-0.5 text-[10px] font-bold" [class]="ov.connected ? 'border-success/40 bg-success/15 text-success' : 'border-tile-border bg-tile-muted text-text-muted'">
-            {{ ov.connected ? 'Seasons Connected' : 'Local Projection' }}
-          </span>
-        </header>
-        <div class="mt-3 grid gap-2.5 md:grid-cols-2">
-          @for (item of ov.projectedNotes; track item.taskId) {
-            <div class="platform-tile p-3">
-              <div class="flex items-center justify-between gap-2">
-                <span class="font-bold text-primary">{{ item.title }}</span>
-                <span class="rounded border border-tile-border bg-tile-subtle px-2 py-0.5 text-[10px] text-text-secondary">{{ item.status }}</span>
-              </div>
-              <div class="mt-1 text-[11px] text-text-secondary">
-                Исполнители: {{ item.performers.join(', ') || '—' }} · Чек-лист: {{ item.todoStats.completed }}/{{ item.todoStats.total }}
-              </div>
-            </div>
-          }
-        </div>
-      </section>
-    }
+  <main
+    [class]="
+      isBoardWorkspace()
+        ? 'relative z-10 flex min-h-0 flex-1 flex-col overflow-hidden'
+        : 'relative z-10 mx-auto w-full max-w-[1040px] flex-1 px-4 py-5'
+    "
+  >
+    <router-outlet />
   </main>
 
-  @if (api.selectedTask(); as detail) {
-    <app-task-detail-modal
-      [task]="detail"
-      [columns]="api.activeBoard()?.columns ?? []"
-      [allTasks]="api.tasks()"
-      [accounts]="api.accounts()"
-      [activeAccount]="api.activeAccount()"
-      (closed)="api.selectedTask.set(null)"
-      (taskSaved)="api.updateTask($event.taskId, $event.patch)"
-      (taskDeleted)="api.deleteTask($event)"
-      (performerAssigned)="api.assignPerformer($event.taskId, $event.accountId)"
-      (performerRemoved)="api.removePerformer($event.taskId, $event.accountId)"
-      (todoToggled)="api.toggleTodo($event.taskId, $event.todoId)"
-      (todoAdded)="handleTodoAdded($event)"
-      (linkAdded)="handleLinkAdded($event)"
-      (linkRemoved)="api.unlinkTask($event.taskId, $event.linkId)"
-      (mediaUploaded)="handleMediaUpload($event)"
-      (commentAdded)="api.addComment($event.taskId, $event.body, $event.parentCommentId)"
-      (commentLiked)="api.toggleCommentLike($event)"
-      (commentPinned)="api.toggleCommentPin($event.commentId, $event.isPinned)"
-      (commentDeleted)="api.deleteComment($event)"
-      (seasonsSynced)="handleSeasonsSync($event)"
-      (timelineShared)="handleShareTimeline($event)"
-      (impulseTriggered)="handleImpulse($event)"
+  @if (themeBg.projectModalOpen()) {
+    <app-board-patterns-modal
+      scope="project"
+      boardTitle="Весь проект Lemon Tasks"
+      [config]="themeBg.projectBackground()"
+      (configChange)="themeBg.setProjectBackground($event)"
+      (resetDefault)="themeBg.resetProjectBackground()"
+      (closed)="themeBg.projectModalOpen.set(false)"
     />
   }
 
-  @if (createTaskColumn(); as colStatus) {
-    <app-create-task-modal
-      [boardId]="api.activeBoardId()"
-      [defaultStatus]="colStatus"
-      [accounts]="api.accounts()"
-      [activeAccountId]="api.activeAccountId()"
-      (closed)="createTaskColumn.set(null)"
-      (submitted)="handleCreateTask($event)"
-    />
-  }
-
-  @if (createBoardOpen()) {
+  @if (api.createBoardModalOpen()) {
     <app-create-board-modal
-      (closed)="createBoardOpen.set(false)"
+      (closed)="api.createBoardModalOpen.set(false)"
       (submitted)="handleCreateBoard($event)"
     />
   }
 
-  @if (bindAccountOpen()) {
+  @if (api.bindAccountModalOpen()) {
     <app-account-bind-modal
-      (closed)="bindAccountOpen.set(false)"
+      (closed)="api.bindAccountModalOpen.set(false)"
       (submitted)="handleBindAccount($event)"
     />
   }

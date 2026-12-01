@@ -8,6 +8,13 @@
 @layer base {
   :root {
     color-scheme: light dark;
+    --in-oklab: ;
+  }
+
+  @supports (background: linear-gradient(in oklab, white, black)) {
+    :root {
+      --in-oklab: in oklab;
+    }
   }
 
   :root:has(> head > meta[name="color-scheme"][content="dark"]) {
@@ -22,5 +29,396 @@
     background-color: rgb(var(--lemon-platform-rgb));
     color: rgb(var(--lemon-text-main-rgb));
     font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+}
+
+.breadcrumb > ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.breadcrumb > ol > li {
+  display: inline-flex;
+  align-items: center;
+}
+
+.breadcrumb > ol > li + li::before {
+  content: "/" / "";
+  margin-inline-end: 0.375rem;
+  color: rgb(var(--lemon-text-muted-rgb));
+}
+
+/* Clean custom scrollbars (standard properties + @supports WebKit fallback) */
+.lemon-scrollbar,
+.custom-scrollbar {
+  --scrollbar-thumb: var(--lemon-scrollbar-thumb, rgba(100, 116, 139, 0.45));
+  --scrollbar-track: transparent;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+@supports not (scrollbar-color: auto) {
+  .lemon-scrollbar,
+  .custom-scrollbar {
+    scrollbar-width: auto;
+  }
+
+  .lemon-scrollbar::-webkit-scrollbar,
+  .custom-scrollbar::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  .lemon-scrollbar::-webkit-scrollbar-track,
+  .custom-scrollbar::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
+
+  .lemon-scrollbar::-webkit-scrollbar-thumb,
+  .custom-scrollbar::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 9999px;
+  }
+}
+
+/* Isolate task list rows so hover/focus styles do not trigger full-page invalidation */
+.lemon-task-row {
+  contain: layout style;
+}
+
+/* Smooth GPU-composited DragOverlay pickup & drop (1:1 scale preserves subpixel rect accuracy) */
+.animate-dnd-lift {
+  will-change: transform;
+}
+
+/* Lock cursor and prevent accidental text selection / hover churn while dragging cards or checklist items */
+html.lemon-dnd-dragging,
+html.lemon-dnd-dragging * {
+  cursor: grabbing !important;
+  -webkit-user-select: none !important;
+  user-select: none !important;
+}
+
+[data-dnd-handle] {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Ensure <lemon-actor-avatar> fills circular <lemon-hero-avatar-stack> items cleanly without cropping */
+lemon-hero-avatar-stack lemon-actor-avatar {
+  width: 100%;
+  height: 100%;
+}
+
+/* Avoid hover scale repaints and cursor flicker on non-interactive avatar stacks inside board cards */
+lemon-task-card lemon-hero-avatar-stack:not([data-hero-interactive]) {
+  pointer-events: none;
+}
+
+/* Native <dialog> modal scroll containment (prevents background scroll without locking html/body) */
+dialog.lemon-native-dialog {
+  margin: auto;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  max-width: calc(100vw - 1.5rem);
+  max-height: calc(100dvh - 1.5rem);
+  overflow: visible;
+}
+
+dialog.lemon-native-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.lemon-native-dialog::backdrop {
+  background: rgb(0 0 0 / 0.6);
+  backdrop-filter: blur(4px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-dnd-lift {
+    animation: none !important;
+  }
+}
+
+/* Viewport-aware select panel overrides for <lemon-themed-select> */
+lemon-themed-select.w-full .ls-root {
+  display: block;
+  width: 100%;
+}
+
+lemon-themed-select.w-full .ls-trig {
+  display: flex;
+  width: 100%;
+}
+
+lemon-themed-select .ls-panel[data-vs-fixed] {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  z-index: 70;
+  max-block-size: calc(100dvh - 1rem);
+  max-inline-size: calc(100vw - 1rem);
+}
+
+lemon-themed-select .ls-panel[data-vs-fixed] .ls-list,
+lemon-themed-select .ls-panel[data-vs-anchored] .ls-list {
+  min-height: 0;
+}
+
+@supports (position-area: block-end) and (position-try-fallbacks: flip-block) {
+  lemon-themed-select .ls-panel[data-vs-anchored] {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    margin-block: 0.375rem;
+    max-block-size: calc(100dvh - 1rem);
+    max-inline-size: calc(100vw - 1rem);
+    position-area: block-end span-inline-end;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+  }
+
+  lemon-themed-select .ls-panel[data-vs-anchored][data-vs-align='right'] {
+    position-area: block-end span-inline-start;
+  }
+
+  lemon-themed-select .ls-panel[data-vs-anchored][data-vs-placement='up'] {
+    position-area: block-start span-inline-end;
+  }
+
+  lemon-themed-select .ls-panel[data-vs-anchored][data-vs-placement='up'][data-vs-align='right'] {
+    position-area: block-start span-inline-start;
+  }
+}
+
+/* Workspace members popover: top-layer popup with anchor positioning and reduced-motion-safe animation */
+.lemon-members-popover[popover] {
+  opacity: 0;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 0.2s;
+  transition-timing-function: ease-out;
+  transition-behavior: allow-discrete;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lemon-members-popover[popover] {
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lemon-members-popover[popover] {
+    transition-duration: 0.1s;
+  }
+}
+
+.lemon-members-popover[popover]:is(:popover-open, .is-members-popover-open) {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lemon-members-popover[popover]:popover-open {
+    transform: translateY(0) scale(1);
+  }
+}
+
+@starting-style {
+  .lemon-members-popover[popover]:popover-open {
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .lemon-members-popover[popover]:popover-open {
+      transform: translateY(-4px) scale(0.98);
+    }
+  }
+}
+
+@supports (position-area: block-end) and (position-try-fallbacks: flip-block) {
+  .lemon-members-popover[popover] {
+    inset: auto;
+    margin: 0;
+    margin-block: 0.5rem;
+    max-block-size: min(24rem, calc(100dvh - 1.5rem));
+    max-inline-size: min(42rem, calc(100vw - 1.5rem));
+    position-area: block-end span-inline-end;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+  }
+
+  .lemon-members-popover[popover]::backdrop {
+    background-color: transparent;
+  }
+}
+
+@supports not ((position-area: block-end) and (position-try-fallbacks: flip-block)) {
+  .lemon-members-popover[popover] {
+    max-block-size: min(24rem, calc(100dvh - 2rem));
+    max-inline-size: min(42rem, calc(100vw - 2rem));
+  }
+
+  .lemon-members-popover[popover]::backdrop {
+    background-color: rgb(0 0 0 / 0);
+    transition-property: background-color, display, overlay;
+    transition-duration: 0.2s;
+    transition-timing-function: ease-out;
+    transition-behavior: allow-discrete;
+  }
+
+  .lemon-members-popover[popover]:popover-open::backdrop {
+    background-color: rgb(0 0 0 / 0.35);
+  }
+
+  @starting-style {
+    .lemon-members-popover[popover]:popover-open::backdrop {
+      background-color: rgb(0 0 0 / 0);
+    }
+  }
+}
+
+@supports not selector(:popover-open) {
+  .lemon-members-popover[popover]:not(.is-members-popover-open) {
+    display: none;
+  }
+
+  .lemon-members-popover[popover].is-members-popover-open {
+    display: block;
+    position: fixed;
+    inset: 50% auto auto 50%;
+    transform: translate(-50%, -50%);
+    z-index: 60;
+  }
+}
+
+/* Task quick comments/links popover: anchored top-layer floating popup with viewport-aware flip */
+.lemon-task-popup[popover] {
+  opacity: 0;
+  overflow: visible;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 0.16s;
+  transition-timing-function: ease-out;
+  transition-behavior: allow-discrete;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lemon-task-popup[popover] {
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+
+.lemon-task-popup[popover]:is(:popover-open, .is-task-popup-open) {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lemon-task-popup[popover]:is(:popover-open, .is-task-popup-open) {
+    transform: translateY(0) scale(1);
+  }
+}
+
+@starting-style {
+  .lemon-task-popup[popover]:popover-open {
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .lemon-task-popup[popover]:popover-open {
+      transform: translateY(-4px) scale(0.98);
+    }
+  }
+}
+
+.lemon-task-popup[popover]::backdrop {
+  background: transparent;
+}
+
+.lemon-task-popup[popover][data-tp-fixed] {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  z-index: 65;
+}
+
+@supports (position-area: block-end) and (position-try-fallbacks: flip-block) {
+  .lemon-task-popup[popover][data-tp-anchored] {
+    inset: auto;
+    margin: 0;
+    margin-block: 0.5rem;
+    position-area: block-end span-inline-start;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+  }
+}
+
+@supports not selector(:popover-open) {
+  .lemon-task-popup[popover]:not(.is-task-popup-open) {
+    display: none;
+  }
+
+  .lemon-task-popup[popover].is-task-popup-open {
+    display: block;
+    position: fixed;
+    z-index: 65;
+  }
+}
+
+/* Hero profile hovercard: top-layer hint popover with anchor positioning and reduced-motion-safe animation */
+.lemon-hero-hovercard[popover] {
+  opacity: 0;
+  transform-origin: top left;
+}
+
+.lemon-hero-hovercard[popover]:is(:popover-open, .is-hero-hovercard-open) {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+@starting-style {
+  .lemon-hero-hovercard[popover]:popover-open {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lemon-hero-hovercard[popover] {
+    transition: opacity 0.18s ease-out, transform 0.18s ease-out, display 0.18s ease-out, overlay 0.18s ease-out;
+    transition-behavior: allow-discrete;
+  }
+}
+
+.lemon-hero-hovercard[popover][data-hc-fixed] {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  z-index: 80;
+}
+
+@supports (position-area: block-end) and (position-try-fallbacks: flip-block) {
+  .lemon-hero-hovercard[popover][data-hc-anchored] {
+    inset: auto;
+    margin: 0;
+    margin-block: 0.5rem;
+    position-area: block-end span-inline-end;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+  }
+}
+
+@supports not selector(:popover-open) {
+  .lemon-hero-hovercard[popover]:not(.is-hero-hovercard-open) {
+    display: none;
+  }
+
+  .lemon-hero-hovercard[popover].is-hero-hovercard-open {
+    display: block;
+    position: fixed;
+    z-index: 80;
   }
 }

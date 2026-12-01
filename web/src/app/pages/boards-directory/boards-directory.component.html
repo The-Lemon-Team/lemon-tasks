@@ -1,0 +1,119 @@
+<div class="mx-auto max-w-[920px] space-y-6">
+  <!-- Recently Viewed (Compact Trello style) -->
+  <section class="space-y-2.5">
+    <div class="flex items-center justify-between gap-2">
+      <h2 class="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-text-muted">
+        <span aria-hidden="true">🕒</span>
+        <span>Недавно просмотренное</span>
+      </h2>
+      <span class="text-[11px] text-text-muted">Всего досок: {{ api.boards().length }}</span>
+    </div>
+
+    <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+      @for (b of recentBoards(); track b.id) {
+        <app-board-cover-card [board]="b" />
+      }
+    </div>
+  </section>
+
+  <!-- Workspaces (Compact Trello style) -->
+  <section class="space-y-4">
+    <h2 class="text-xs font-bold uppercase tracking-wider text-text-muted">
+      Ваши рабочие пространства
+    </h2>
+
+    @for (ws of workspaces(); track ws.id) {
+      <div class="space-y-2.5">
+        <header class="flex flex-wrap items-center gap-2.5">
+          <div class="flex items-center gap-2">
+            <span class="inline-flex h-7 w-7 items-center justify-center rounded-md text-xs font-extrabold shadow-sm" [class]="ws.badgeClass">
+              {{ ws.badgeLetter }}
+            </span>
+            <h3 class="text-sm font-bold text-text-main">{{ ws.title }}</h3>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1.5 text-xs">
+            <span class="inline-flex items-center gap-1 rounded-md border border-tile-border bg-tile px-2.5 py-1 text-xs font-semibold text-text-main">
+              <span>🗂</span>
+              <span>Доски</span>
+            </span>
+            <button
+              #membersTrigger
+              type="button"
+              [attr.popovertarget]="supportsPopover ? membersPopoverId(ws.id) : null"
+              [attr.aria-expanded]="openMembersWorkspaceId() === ws.id"
+              [attr.aria-controls]="membersPopoverId(ws.id)"
+              (click)="onMembersTriggerClick(ws.id)"
+              class="inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-semibold transition"
+              [class]="
+                openMembersWorkspaceId() === ws.id
+                  ? 'border-primary-border bg-primary-container text-primary'
+                  : 'border-control-border bg-control text-text-secondary hover:bg-control-hover hover:text-text-main'
+              "
+            >
+              <lemon-hero-avatar-stack [heroes]="memberStack()" [maxVisible]="4" size="xs" />
+              <span>Участники ({{ api.accounts().length }})</span>
+            </button>
+            <div
+              [id]="membersPopoverId(ws.id)"
+              popover="auto"
+              [attr.aria-labelledby]="membersPopoverTitleId(ws.id)"
+              (toggle)="onMembersPopoverToggle(ws.id, $event)"
+              class="lemon-members-popover floating-card w-max min-w-[16rem] max-w-[min(42rem,calc(100vw-1.5rem))] rounded-xl border border-panel-border bg-panel p-3 text-xs text-text-main shadow-2xl"
+              [class.is-members-popover-open]="!supportsPopover && openMembersWorkspaceId() === ws.id"
+            >
+              <header class="mb-2 flex items-center justify-between gap-3 border-b border-tile-border pb-2">
+                <span [id]="membersPopoverTitleId(ws.id)" class="font-bold text-text-main">
+                  Участники ({{ api.accounts().length }})
+                </span>
+                <button
+                  type="button"
+                  (click)="closeMembersPopover(ws.id, membersTrigger)"
+                  aria-label="Закрыть список участников"
+                  class="rounded-md px-1.5 py-0.5 text-xs text-text-muted transition hover:bg-control-hover hover:text-text-main"
+                >
+                  ✕
+                </button>
+              </header>
+              <div class="flex max-h-72 flex-wrap items-center gap-1.5 overflow-y-auto lemon-scrollbar">
+                @for (acc of api.accounts(); track acc.id) {
+                  <span class="inline-flex items-center gap-1.5 rounded-full border border-tile-border bg-tile px-2 py-0.5 text-[11px] text-text-main">
+                    <lemon-actor-avatar
+                      [avatar]="avatarIconFor(acc)"
+                      [imageUrl]="avatarImageFor(acc)"
+                      [displayName]="acc.displayName"
+                      containerClass="h-4 w-4 rounded-full border border-tile-border"
+                    />
+                    <span>{{ acc.displayName }}</span>
+                  </span>
+                }
+              </div>
+            </div>
+            <button
+              type="button"
+              (click)="api.createBoardModalOpen.set(true)"
+              class="inline-flex items-center gap-1 rounded-md border border-primary-border bg-primary-container px-2.5 py-1 text-xs font-semibold text-primary transition hover:opacity-90"
+            >
+              <span>+ Создать доску</span>
+            </button>
+          </div>
+        </header>
+
+        <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+          @for (b of ws.boards; track b.id) {
+            <app-board-cover-card [board]="b" [showDescription]="false" />
+          }
+
+          <button
+            type="button"
+            (click)="api.createBoardModalOpen.set(true)"
+            class="flex min-h-[98px] flex-col items-center justify-center gap-0.5 rounded-lg border border-dashed border-tile-border bg-tile-subtle/75 p-3 text-xs font-semibold text-text-secondary transition hover:border-primary/60 hover:bg-control-hover hover:text-text-main"
+          >
+            <span>Создать доску</span>
+            <span class="text-[10px] font-normal text-text-muted">Всего: {{ ws.boards.length }}</span>
+          </button>
+        </div>
+      </div>
+    }
+  </section>
+</div>
