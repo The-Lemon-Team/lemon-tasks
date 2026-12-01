@@ -144,3 +144,87 @@ test('Account binding, character diary (/party/heroes), and MCP tool calls', asy
   assert.ok(Array.isArray(listRes.result.structuredContent));
   assert.ok(listRes.result.structuredContent.length >= 2);
 });
+
+test('Atomic Trello board task reordering updates status, position, and completedAt', async () => {
+  const { tasks } = createFixture();
+  const board = await tasks.createBoard({ title: 'DnD Board', keyPrefix: 'DND' });
+  const t1 = await tasks.createTask({ boardId: board.id, title: 'Card 1', status: 'TODO' });
+  const t2 = await tasks.createTask({ boardId: board.id, title: 'Card 2', status: 'TODO' });
+
+  const res = await tasks.reorderBoardTasks(board.id, {
+    items: [
+      { id: t2.id, status: 'TODO', position: 0 },
+      { id: t1.id, status: 'DONE', position: 0 },
+    ],
+  });
+  assert.equal(res.updatedCount, 2);
+
+  const ws = await tasks.getBoardWorkspace(board.id);
+  const updated1 = ws.tasks.find((t) => t.id === t1.id)!;
+  const updated2 = ws.tasks.find((t) => t.id === t2.id)!;
+  assert.equal(updated1.status, 'DONE');
+  assert.ok(updated1.completedAt);
+  assert.equal(updated2.status, 'TODO');
+  assert.equal(updated2.position, 0);
+});
+
+test('All @lemon/heroes-sdk characters are loaded with avatars and checklist todoItems preserve assigneeAccountIds', async () => {
+  const { tasks } = createFixture();
+  const accounts = await tasks.listAccounts();
+  assert.ok(accounts.length >= 24, `Expected >=24 hero accounts, got ${accounts.length}`);
+  assert.ok(accounts.some((a) => a.actorId === 'actor-zeus' && a.avatarIcon === 'zeus'));
+  assert.ok(accounts.some((a) => a.actorId === 'actor-yuka' && a.avatarIcon === 'yuka'));
+  assert.ok(accounts.some((a) => a.actorId === 'actor-alisa' && a.avatarImageUrl === '/avatars/alisa.png'));
+
+  const created = await tasks.createTask({
+    boardId: 'board-lemon-stack',
+    title: 'Todo Assignees Test',
+    todoItems: [
+      {
+        title: 'Assign stacked heroes to checklist item',
+        completed: false,
+        assigneeAccountIds: ['acc-task-zeus', 'acc-task-poseidon', 'acc-task-zeus'],
+      },
+      {
+        title: 'Single assignee shorthand',
+        completed: false,
+        assigneeAccountId: 'acc-task-yuka',
+      },
+    ],
+  });
+  assert.deepEqual(created.todoItems[0].assigneeAccountIds, ['acc-task-zeus', 'acc-task-poseidon']);
+  assert.deepEqual(created.todoItems[1].assigneeAccountIds, ['acc-task-yuka']);
+});
+
+test('Updating board tasklists supports adding, configuring, reordering, and safely migrating tasks from removed lists', async () => {
+  const { tasks } = createFixture();
+  const board = await tasks.createBoard({
+    title: 'Configurable Lists Board',
+    keyPrefix: 'CLB',
+    columns: [
+      { id: 'TODO', title: 'К выполнению', color: 'sky', order: 0 },
+      { id: 'QA', title: 'Тестирование', color: 'indigo', order: 1 },
+    ],
+  });
+  const qaTask = await tasks.createTask({
+    boardId: board.id,
+    title: 'Task in QA',
+    status: 'QA',
+  });
+
+  const updated = await tasks.updateBoard(board.slug, {
+    columns: [
+      { id: 'TODO', title: 'В очереди', color: 'amber', order: 0 },
+      { id: 'DEPLOY', title: 'Релиз', color: 'emerald', order: 1 },
+    ],
+  });
+
+  assert.equal(updated.columns.length, 2);
+  assert.equal(updated.columns[0].title, 'В очереди');
+  assert.equal(updated.columns[0].color, 'amber');
+  assert.equal(updated.columns[1].id, 'DEPLOY');
+
+  const ws = await tasks.getBoardWorkspace(board.id);
+  const migrated = ws.tasks.find((t) => t.id === qaTask.id)!;
+  assert.equal(migrated.status, 'TODO');
+});

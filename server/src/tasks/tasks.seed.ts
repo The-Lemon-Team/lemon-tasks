@@ -1,3 +1,4 @@
+import { ACTORS_SEED, ArenaActorCardDto } from '@lemon/heroes-sdk';
 import {
   TaskBoardColumn,
   TaskBoardView,
@@ -13,114 +14,87 @@ export const DEFAULT_BOARD_COLUMNS: TaskBoardColumn[] = [
   { id: 'DONE', title: 'Готово', color: 'emerald', order: 4 },
 ];
 
-export const INITIAL_ACCOUNTS_SEED: Array<
-  Omit<TaskTrackerAccountView, 'createdAt' | 'updatedAt'>
-> = [
-  {
+type SeedAccountEntry = Omit<TaskTrackerAccountView, 'createdAt' | 'updatedAt'>;
+
+const LEGACY_ACCOUNT_OVERRIDES: Record<
+  string,
+  Partial<Pick<SeedAccountEntry, 'id' | 'handle' | 'displayName' | 'towerElement' | 'roleLabel'>>
+> = {
+  'actor-alexey': {
     id: 'acc-task-alexey',
     handle: 'alexey_bathrobe',
     displayName: 'Алексей (в халате)',
-    actorId: 'actor-alexey',
-    profileId: '1f3e6a64-721c-4d1d-8d52-6c3f4e30d30b',
-    towerElement: null,
-    avatarIcon: 'alexey',
-    avatarImageUrl: null,
     roleLabel: 'Архитектор Уюта & Мастер',
-    seasonsStreamSlug: 'lemon-tasks',
-    seasonsFeedSlug: 'tasks-diary-actor-alexey',
   },
-  {
+  'actor-alisa': {
     id: 'acc-task-alisa',
     handle: 'alisa_earth',
     displayName: 'Алиса',
-    actorId: 'actor-alisa',
-    profileId: null,
     towerElement: 'EARTH',
-    avatarIcon: 'alisa',
-    avatarImageUrl: null,
     roleLabel: 'Приёмка, дизайн и эстетика влажных облачков',
-    seasonsStreamSlug: 'lemon-tasks',
-    seasonsFeedSlug: 'tasks-diary-actor-alisa',
   },
-  {
+  'actor-berkhoven': {
     id: 'acc-task-berkhoven',
     handle: 'berkhoven_water',
     displayName: 'Берховен',
-    actorId: 'actor-berkhoven',
-    profileId: null,
     towerElement: 'WATER',
-    avatarIcon: 'berkhoven',
-    avatarImageUrl: null,
     roleLabel: 'Потоки, посредники и архитектура БД',
-    seasonsStreamSlug: 'lemon-tasks',
-    seasonsFeedSlug: 'tasks-diary-actor-berkhoven',
   },
-  {
+  'actor-ansy': {
     id: 'acc-task-ansy',
     handle: 'ansy_fire',
     displayName: 'Анси (Ansy)',
-    actorId: 'actor-ansy',
-    profileId: null,
     towerElement: 'FIRE',
-    avatarIcon: 'ansy',
-    avatarImageUrl: null,
     roleLabel: 'Фронтенд-витрины, карточки и промо',
-    seasonsStreamSlug: 'lemon-tasks',
-    seasonsFeedSlug: 'tasks-diary-actor-ansy',
   },
-  {
+  'actor-akin': {
     id: 'acc-task-akin',
     handle: 'akin_fire',
     displayName: 'Акин',
-    actorId: 'actor-akin',
-    profileId: null,
     towerElement: 'FIRE',
-    avatarIcon: 'akin',
-    avatarImageUrl: null,
     roleLabel: 'Реактивная полировка и баланс',
-    seasonsStreamSlug: 'lemon-tasks',
-    seasonsFeedSlug: 'tasks-diary-actor-akin',
   },
-  {
+  'actor-easy': {
     id: 'acc-task-easy',
     handle: 'easy_air',
     displayName: 'Изи (Easy)',
-    actorId: 'actor-easy',
-    profileId: null,
     towerElement: 'AIR',
-    avatarIcon: 'easy',
-    avatarImageUrl: null,
     roleLabel: 'Архитектура шины, шардов и конструкторов',
-    seasonsStreamSlug: 'lemon-tasks',
-    seasonsFeedSlug: 'tasks-diary-actor-easy',
   },
-  {
+  'actor-starleader': {
     id: 'acc-task-starleader',
     handle: 'starleader',
     displayName: 'ТимЛид Старлидер',
-    actorId: 'actor-starleader',
-    profileId: null,
-    towerElement: null,
-    avatarIcon: 'starleader',
-    avatarImageUrl: null,
     roleLabel: 'Координация спринтов и интеграций',
-    seasonsStreamSlug: 'lemon-tasks',
-    seasonsFeedSlug: 'tasks-diary-actor-starleader',
   },
-  {
+  'actor-antigravity-agent': {
     id: 'acc-task-antigravity-agent',
     handle: 'antigravity_agent',
     displayName: 'Antigravity Agent',
-    actorId: 'actor-antigravity-agent',
-    profileId: 'a7e49c10-9100-4b22-a811-9000a6e17001',
     towerElement: 'GENESIS',
-    avatarIcon: 'antigravity-agent',
-    avatarImageUrl: null,
     roleLabel: 'ИИ-агент разработки Lemon Stack',
-    seasonsStreamSlug: 'lemon-tasks',
-    seasonsFeedSlug: 'tasks-diary-actor-antigravity-agent',
   },
-];
+};
+
+export function mapHeroDtoToTaskAccount(actor: ArenaActorCardDto): SeedAccountEntry {
+  const override = LEGACY_ACCOUNT_OVERRIDES[actor.id];
+  const slugSuffix = actor.id.replace(/^actor-/, '');
+  return {
+    id: override?.id ?? `acc-task-${slugSuffix}`,
+    handle: override?.handle ?? actor.handle,
+    displayName: override?.displayName ?? actor.name,
+    actorId: actor.id,
+    profileId: actor.ownerProfileId ?? null,
+    towerElement: override?.towerElement ?? actor.tower ?? null,
+    avatarIcon: actor.avatarIcon || slugSuffix,
+    avatarImageUrl: actor.avatarImageUrl ?? null,
+    roleLabel: override?.roleLabel ?? actor.title ?? null,
+    seasonsStreamSlug: 'lemon-tasks',
+    seasonsFeedSlug: `tasks-diary-${actor.id}`,
+  };
+}
+
+export const INITIAL_ACCOUNTS_SEED: SeedAccountEntry[] = ACTORS_SEED.map(mapHeroDtoToTaskAccount);
 
 export const INITIAL_BOARDS_SEED: Array<
   Omit<TaskBoardView, 'tasksCount' | 'createdAt' | 'updatedAt'>
@@ -171,6 +145,7 @@ export interface SeedTaskEntry {
     title: string;
     completed: boolean;
     priority?: 'LOW' | 'MEDIUM' | 'HIGH';
+    assigneeAccountIds?: string[];
     isReactive?: boolean;
     triggerType?: 'MANUAL' | 'FLOW_EVENT' | 'SERVICE_REGISTERED' | 'HEALTHCHECK_PING';
     triggerDescription?: string;
@@ -202,18 +177,21 @@ export const INITIAL_TASKS_SEED: SeedTaskEntry[] = [
         title: 'Поднять Postgres-схему boards, tasks, performers, links, comments',
         completed: true,
         priority: 'HIGH',
+        assigneeAccountIds: ['acc-task-berkhoven'],
       },
       {
         id: 'todo-lt1-2',
         title: 'Интегрировать @lemon/seasons-neurons и @lemon/media-hub-neurons',
         completed: true,
         priority: 'HIGH',
+        assigneeAccountIds: ['acc-task-berkhoven', 'acc-task-antigravity-agent'],
       },
       {
         id: 'todo-lt1-3',
         title: 'Подключить потоки lemon-core (FSM/Observer) для авто-реакции чек-листов',
         completed: false,
         priority: 'MEDIUM',
+        assigneeAccountIds: ['acc-task-ansy', 'acc-task-antigravity-agent'],
         isReactive: true,
         triggerType: 'FLOW_EVENT',
         triggerDescription: 'Закрывается при приходе FLOW_EVENT от lemon-core',
@@ -242,12 +220,14 @@ export const INITIAL_TASKS_SEED: SeedTaskEntry[] = [
         title: 'Экспортировать компонент <lemon-hero-task-diary> из @lemon/tasks-ui',
         completed: true,
         priority: 'HIGH',
+        assigneeAccountIds: ['acc-task-easy'],
       },
       {
         id: 'todo-lt2-2',
         title: 'Отобразить дневник задач на странице /party/heroes в lemon-universe',
         completed: false,
         priority: 'MEDIUM',
+        assigneeAccountIds: ['acc-task-easy', 'acc-task-alisa'],
       },
     ],
   },
@@ -270,6 +250,7 @@ export const INITIAL_TASKS_SEED: SeedTaskEntry[] = [
         title: 'Сформировать payload заметки для /api/timelines/notes',
         completed: false,
         priority: 'MEDIUM',
+        assigneeAccountIds: ['acc-task-akin'],
       },
     ],
   },
@@ -294,6 +275,7 @@ export const INITIAL_TASKS_SEED: SeedTaskEntry[] = [
         title: 'Загрузить референсы в Media Hub (tasks/vibe-roomer)',
         completed: false,
         priority: 'LOW',
+        assigneeAccountIds: ['acc-task-alisa', 'acc-task-ansy'],
       },
     ],
   },

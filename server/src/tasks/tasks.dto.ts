@@ -90,6 +90,40 @@ export class CreateBoardDto {
   timelineBoardId?: string;
 }
 
+export class UpdateBoardDto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  title?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  description?: string;
+
+  @ApiPropertyOptional({ type: [BoardColumnDto] })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => BoardColumnDto)
+  columns?: BoardColumnDto[];
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  towerElement?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  defaultFlowId?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  timelineBoardId?: string;
+}
+
 export class TaskTodoItemDto {
   @ApiPropertyOptional()
   @IsOptional()
@@ -134,6 +168,17 @@ export class TaskTodoItemDto {
   @IsOptional()
   @IsString()
   author?: string;
+
+  @ApiPropertyOptional({ type: [String] })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  assigneeAccountIds?: string[];
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  assigneeAccountId?: string;
 }
 
 export class TaskMediaAttachmentDto {
@@ -350,6 +395,29 @@ export class UpdateTaskDto {
   @IsInt()
   @Min(0)
   position?: number;
+}
+
+export class ReorderTaskItemDto {
+  @ApiProperty()
+  @IsString()
+  id: string;
+
+  @ApiProperty()
+  @IsString()
+  status: string;
+
+  @ApiProperty()
+  @IsInt()
+  @Min(0)
+  position: number;
+}
+
+export class ReorderTasksDto {
+  @ApiProperty({ type: [ReorderTaskItemDto] })
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => ReorderTaskItemDto)
+  items: ReorderTaskItemDto[];
 }
 
 export class AddCommentDto {

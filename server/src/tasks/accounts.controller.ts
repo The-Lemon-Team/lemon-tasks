@@ -9,9 +9,15 @@ export class AccountsController {
   constructor(private readonly tasks: TasksService) {}
 
   @Get()
-  @ApiOperation({ summary: 'List all Task Tracker accounts (bound to ArenaActor / Profile)' })
+  @ApiOperation({ summary: 'List all Task Tracker accounts (synced with @lemon/heroes-sdk & Lemon Heroes API)' })
   listAccounts() {
     return this.tasks.listAccounts();
+  }
+
+  @Post('sync-heroes')
+  @ApiOperation({ summary: 'Force-sync all heroes from Lemon Heroes API / @lemon/heroes-sdk into Task Tracker accounts' })
+  syncHeroes() {
+    return this.tasks.syncHeroesFromSdk(true);
   }
 
   @Post('bind')

@@ -22,9 +22,11 @@ import {
   CreateTaskDto,
   CreateTaskLinkDto,
   PerformerAssignmentDto,
+  ReorderTasksDto,
   ShareTaskTimelineDto,
   ToggleCommentLikeDto,
   TriggerFlowImpulseDto,
+  UpdateBoardDto,
   UpdateCommentDto,
   UpdateTaskDto,
 } from './tasks.dto';
@@ -70,6 +72,26 @@ export class TasksController {
   @ApiBody({ type: CreateBoardDto })
   createBoard(@Body() dto: CreateBoardDto) {
     return this.tasks.createBoard(dto);
+  }
+
+  @Patch('boards/:boardIdOrSlug')
+  @ApiOperation({ summary: 'Update board metadata or configure board tasklists (columns)' })
+  @ApiBody({ type: UpdateBoardDto })
+  updateBoard(
+    @Param('boardIdOrSlug') boardIdOrSlug: string,
+    @Body() dto: UpdateBoardDto,
+  ) {
+    return this.tasks.updateBoard(boardIdOrSlug, dto);
+  }
+
+  @Post('boards/:boardIdOrSlug/tasks/reorder')
+  @ApiOperation({ summary: 'Atomically reorder and/or move tasks across Trello board columns' })
+  @ApiBody({ type: ReorderTasksDto })
+  reorderBoardTasks(
+    @Param('boardIdOrSlug') boardIdOrSlug: string,
+    @Body() dto: ReorderTasksDto,
+  ) {
+    return this.tasks.reorderBoardTasks(boardIdOrSlug, dto);
   }
 
   /* --------------------------------- Tasks -------------------------------- */

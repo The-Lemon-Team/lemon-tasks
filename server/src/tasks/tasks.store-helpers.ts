@@ -62,6 +62,13 @@ export function normalizeTodoItems(raw: any[] | undefined, authorFallback?: stri
     .filter((item) => item && typeof item.title === 'string' && item.title.trim())
     .map((item, idx) => {
       const completed = Boolean(item.completed);
+      const rawAssignees = [
+        ...(Array.isArray(item.assigneeAccountIds) ? item.assigneeAccountIds : []),
+        ...(typeof item.assigneeAccountId === 'string' ? [item.assigneeAccountId] : []),
+      ]
+        .map((v) => (typeof v === 'string' ? v.trim() : ''))
+        .filter(Boolean);
+      const assigneeAccountIds = Array.from(new Set(rawAssignees));
       return {
         id: item.id || `todo-${Date.now()}-${idx + 1}`,
         title: item.title.trim(),
@@ -70,6 +77,7 @@ export function normalizeTodoItems(raw: any[] | undefined, authorFallback?: stri
         scope: item.scope || 'PROJECT',
         targetAppName: item.targetAppName,
         author: item.author || authorFallback || 'lemon-tasks',
+        ...(assigneeAccountIds.length > 0 ? { assigneeAccountIds } : {}),
         isReactive: Boolean(item.isReactive),
         triggerType: item.triggerType || (item.isReactive ? 'FLOW_EVENT' : 'MANUAL'),
         triggerDescription: item.triggerDescription,

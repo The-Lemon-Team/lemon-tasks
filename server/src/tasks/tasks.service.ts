@@ -1,10 +1,12 @@
 import { BadRequestException, Injectable, Logger, NotFoundException, OnModuleInit } from '@nestjs/common';
 import * as crypto from 'crypto';
+import { HeroesApiClient } from '@lemon/heroes-sdk';
 import {
   BoardWorkspaceView,
   buildCommentForest,
   CharacterTaskDiaryView,
   TaskActivityEntryView,
+  TaskBoardColumn,
   TaskBoardView,
   TaskCommentView,
   TaskDetailView,
@@ -23,6 +25,8 @@ import {
   CreateBoardDto,
   CreateTaskDto,
   CreateTaskLinkDto,
+  ReorderTasksDto,
+  UpdateBoardDto,
   UpdateCommentDto,
   UpdateTaskDto,
 } from './tasks.dto';
@@ -33,6 +37,7 @@ import {
   INITIAL_BOARDS_SEED,
   INITIAL_COMMENTS_SEED,
   INITIAL_TASKS_SEED,
+  mapHeroDtoToTaskAccount,
 } from './tasks.seed';
 import {
   createSeededMemoryStore,
@@ -51,6 +56,13 @@ import {
 export class TasksService implements OnModuleInit {
   private readonly logger = new Logger(TasksService.name);
   private readonly mem: MemoryTasksStore = createSeededMemoryStore();
+  private readonly heroesClient = new HeroesApiClient({
+    baseUrl: process.env.LEMON_HEROES_API_URL || 'http://127.0.0.1:3050/api',
+    timeoutMs: 1500,
+    fallbackToSeeds: true,
+  });
+  private lastHeroSyncAt = 0;
+  private heroSyncPromise: Promise<void> | null = null;
 
   constructor(
     private readonly db: DatabaseService,
@@ -72,7 +84,11 @@ export class TasksService implements OnModuleInit {
         `INSERT INTO task_tracker_accounts
          (id, handle, display_name, actor_id, profile_id, tower_element, avatar_icon, avatar_image_url, role_label, seasons_stream_slug, seasons_feed_slug)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
-         ON CONFLICT (id) DO NOTHING`,
+         ON CONFLICT (id) DO UPDATE SET
+           avatar_icon = COALESCE(NULLIF(task_tracker_accounts.avatar_icon, ''), EXCLUDED.avatar_icon),
+           avatar_image_url = COALESCE(NULLIF(task_tracker_accounts.avatar_image_url, ''), EXCLUDED.avatar_image_url),
+           tower_element = COALESCE(task_tracker_accounts.tower_element, EXCLUDED.tower_element),
+           role_label = COALESCE(NULLIF(task_tracker_accounts.role_label, ''), EXCLUDED.role_label)`,
         [
           acc.id,
           acc.handle,
@@ -178,7 +194,80 @@ export class TasksService implements OnModuleInit {
   /* Accounts & Character Diary                                                 */
   /* -------------------------------------------------------------------------- */
 
-  async listAccounts(): Promise<TaskTrackerAccountView[]> {
+  async syncHeroesFromSdk(force = false): Promise<TaskTrackerAccountView[]> {
+    const nowMs = Date.now();
+    if (!force && nowMs - this.lastHeroSyncAt < 30_000) {
+      return this.readAccountsFromStore();
+    }
+    if (!this.heroSyncPromise) {
+      this.heroSyncPromise = (async () => {
+        try {
+          const heroes = await this.heroesClient.listHeroes();
+          const nowIso = new Date().toISOString();
+          for (const hero of heroes) {
+            const mapped = mapHeroDtoToTaskAccount(hero);
+            if (!this.db.isAvailable) {
+              const existing =
+                this.mem.accounts.get(mapped.id) ??
+                Array.from(this.mem.accounts.values()).find(
+                  (a) => a.actorId && a.actorId === mapped.actorId,
+                );
+              if (!existing) {
+                this.mem.accounts.set(mapped.id, {
+                  ...mapped,
+                  createdAt: nowIso,
+                  updatedAt: nowIso,
+                });
+              } else {
+                this.mem.accounts.set(existing.id, {
+                  ...existing,
+                  avatarIcon: existing.avatarIcon || mapped.avatarIcon,
+                  avatarImageUrl: existing.avatarImageUrl || mapped.avatarImageUrl,
+                  towerElement: existing.towerElement || mapped.towerElement,
+                  roleLabel: existing.roleLabel || mapped.roleLabel,
+                });
+              }
+            } else {
+              await this.db.query(
+                `INSERT INTO task_tracker_accounts
+                 (id, handle, display_name, actor_id, profile_id, tower_element, avatar_icon, avatar_image_url, role_label, seasons_stream_slug, seasons_feed_slug)
+                 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+                 ON CONFLICT (id) DO UPDATE SET
+                   avatar_icon = COALESCE(NULLIF(task_tracker_accounts.avatar_icon, ''), EXCLUDED.avatar_icon),
+                   avatar_image_url = COALESCE(NULLIF(task_tracker_accounts.avatar_image_url, ''), EXCLUDED.avatar_image_url),
+                   tower_element = COALESCE(task_tracker_accounts.tower_element, EXCLUDED.tower_element),
+                   role_label = COALESCE(NULLIF(task_tracker_accounts.role_label, ''), EXCLUDED.role_label)`,
+                [
+                  mapped.id,
+                  mapped.handle,
+                  mapped.displayName,
+                  mapped.actorId,
+                  mapped.profileId,
+                  mapped.towerElement,
+                  mapped.avatarIcon,
+                  mapped.avatarImageUrl,
+                  mapped.roleLabel,
+                  mapped.seasonsStreamSlug,
+                  mapped.seasonsFeedSlug,
+                ],
+              );
+            }
+          }
+          this.lastHeroSyncAt = Date.now();
+        } catch (err) {
+          this.logger.debug(
+            `Heroes SDK sync skipped: ${err instanceof Error ? err.message : String(err)}`,
+          );
+        } finally {
+          this.heroSyncPromise = null;
+        }
+      })();
+    }
+    await this.heroSyncPromise;
+    return this.readAccountsFromStore();
+  }
+
+  private async readAccountsFromStore(): Promise<TaskTrackerAccountView[]> {
     if (!this.db.isAvailable) {
       return Array.from(this.mem.accounts.values()).sort((a, b) =>
         a.displayName.localeCompare(b.displayName, 'ru'),
@@ -186,6 +275,13 @@ export class TasksService implements OnModuleInit {
     }
     const res = await this.db.query(`SELECT * FROM task_tracker_accounts ORDER BY display_name ASC`);
     return res.rows.map(mapAccountRow);
+  }
+
+  async listAccounts(): Promise<TaskTrackerAccountView[]> {
+    if (process.env.LEMON_HEROES_SYNC !== 'false') {
+      return this.syncHeroesFromSdk(false);
+    }
+    return this.readAccountsFromStore();
   }
 
   async resolveAccount(idOrActorOrHandle: string): Promise<TaskTrackerAccountView> {
@@ -416,6 +512,126 @@ export class TasksService implements OnModuleInit {
     return created;
   }
 
+  private normalizeBoardColumns(raw: NonNullable<UpdateBoardDto['columns']>): TaskBoardColumn[] {
+    const allowedColors = new Set(['slate', 'sky', 'amber', 'indigo', 'emerald', 'rose']);
+    const seen = new Set<string>();
+    const normalized: TaskBoardColumn[] = [];
+    for (let idx = 0; idx < raw.length; idx++) {
+      const col = raw[idx];
+      const title = col.title?.trim();
+      if (!title) continue;
+      let baseId = (col.id || '')
+        .trim()
+        .toUpperCase()
+        .replace(/[^A-Z0-9_]+/g, '_')
+        .replace(/^_+|_+$/g, '');
+      if (!baseId) {
+        baseId = `LIST_${idx + 1}`;
+      }
+      let candidateId = baseId;
+      let suffix = 2;
+      while (seen.has(candidateId)) {
+        candidateId = `${baseId}_${suffix++}`;
+      }
+      seen.add(candidateId);
+      const color = col.color && allowedColors.has(col.color) ? col.color : 'slate';
+      normalized.push({
+        id: candidateId,
+        title,
+        color,
+        order: normalized.length,
+      });
+    }
+    if (normalized.length === 0) {
+      throw new BadRequestException('Board must contain at least one tasklist column');
+    }
+    return normalized;
+  }
+
+  async updateBoard(boardIdOrSlug: string, dto: UpdateBoardDto): Promise<TaskBoardView> {
+    const boards = await this.listBoards();
+    const key = boardIdOrSlug.trim().toLowerCase();
+    const existing = boards.find((b) => b.id.toLowerCase() === key || b.slug.toLowerCase() === key);
+    if (!existing) throw new NotFoundException(`Board '${boardIdOrSlug}' not found`);
+
+    const nextTitle = dto.title !== undefined ? dto.title.trim() || existing.title : existing.title;
+    const nextDescription =
+      dto.description !== undefined ? dto.description.trim() || null : existing.description;
+    const nextColumns =
+      dto.columns !== undefined ? this.normalizeBoardColumns(dto.columns) : existing.columns;
+    const nextTower =
+      dto.towerElement !== undefined
+        ? dto.towerElement.trim().toUpperCase() || null
+        : existing.towerElement;
+    const nextDefaultFlow =
+      dto.defaultFlowId !== undefined ? dto.defaultFlowId.trim() || null : existing.defaultFlowId;
+    const nextTimelineBoard =
+      dto.timelineBoardId !== undefined
+        ? dto.timelineBoardId.trim() || null
+        : existing.timelineBoardId;
+    const validColumnIds = new Set(nextColumns.map((c) => c.id));
+    const fallbackStatus = nextColumns[0].id;
+    const now = new Date().toISOString();
+
+    let updated: TaskBoardView;
+    if (!this.db.isAvailable) {
+      updated = {
+        ...existing,
+        title: nextTitle,
+        description: nextDescription,
+        columns: nextColumns,
+        towerElement: nextTower,
+        defaultFlowId: nextDefaultFlow,
+        timelineBoardId: nextTimelineBoard,
+        updatedAt: now,
+      };
+      this.mem.boards.set(existing.id, updated);
+
+      if (dto.columns !== undefined) {
+        for (const [taskId, task] of this.mem.tasks.entries()) {
+          if (task.boardId === existing.id && !validColumnIds.has(task.status)) {
+            this.mem.tasks.set(taskId, { ...task, status: fallbackStatus, updatedAt: now });
+          }
+        }
+      }
+    } else {
+      const res = await this.db.query(
+        `UPDATE task_boards
+         SET title = $2,
+             description = $3,
+             columns = $4::jsonb,
+             tower_element = $5,
+             default_flow_id = $6,
+             timeline_board_id = $7,
+             updated_at = NOW()
+         WHERE id = $1
+         RETURNING *`,
+        [
+          existing.id,
+          nextTitle,
+          nextDescription,
+          JSON.stringify(nextColumns),
+          nextTower,
+          nextDefaultFlow,
+          nextTimelineBoard,
+        ],
+      );
+      if (dto.columns !== undefined) {
+        const keepIds = Array.from(validColumnIds);
+        await this.db.query(
+          `UPDATE tasks
+           SET status = $2, updated_at = NOW()
+           WHERE board_id = $1 AND NOT (status = ANY($3::text[]))`,
+          [existing.id, fallbackStatus, keepIds],
+        );
+      }
+      updated = mapBoardRow(res.rows[0], existing.tasksCount);
+    }
+
+    this.bus.emit('tasks', 'board_updated', { board: updated }, { boardId: updated.id });
+    return updated;
+  }
+
   /* -------------------------------------------------------------------------- */
   /* Tasks CRUD, Performers, Links, Todos                                       */
   /* -------------------------------------------------------------------------- */
@@ -436,7 +652,10 @@ export class TasksService implements OnModuleInit {
     let commentCounts: Map<string, number>;
 
     if (!this.db.isAvailable) {
-      baseTasks = Array.from(this.mem.tasks.values());
+      baseTasks = Array.from(this.mem.tasks.values()).sort((a, b) => {
+        if (a.position !== b.position) return a.position - b.position;
+        return b.createdAt.localeCompare(a.createdAt);
+      });
       performersMap = new Map();
       for (const [taskId, list] of this.mem.performers.entries()) {
         performersMap.set(
@@ -765,6 +984,103 @@ export class TasksService implements OnModuleInit {
       { boardId: updated.boardId, taskId: updated.id },
     );
     return updated;
+  }
+
+  async reorderBoardTasks(
+    boardIdOrSlug: string,
+    dto: ReorderTasksDto,
+  ): Promise<{ updatedCount: number }> {
+    const boards = await this.listBoards();
+    const key = boardIdOrSlug.trim().toLowerCase();
+    const board = boards.find((b) => b.id.toLowerCase() === key || b.slug.toLowerCase() === key);
+    if (!board) throw new NotFoundException(`Board '${boardIdOrSlug}' not found`);
+
+    const items = dto.items ?? [];
+    if (items.length === 0) return { updatedCount: 0 };
+
+    const now = new Date().toISOString();
+    const movedEvents: Array<{ taskId: string; key: string; from: string; to: string }> = [];
+
+    if (!this.db.isAvailable) {
+      for (const item of items) {
+        const stored = this.mem.tasks.get(item.id);
+        if (!stored || stored.boardId !== board.id) continue;
+        const nextStatus = item.status.trim().toUpperCase();
+        const completedAt =
+          nextStatus === 'DONE'
+            ? stored.completedAt || now
+            : nextStatus !== stored.status
+              ? null
+              : stored.completedAt;
+        if (nextStatus !== stored.status) {
+          movedEvents.push({
+            taskId: stored.id,
+            key: stored.key,
+            from: stored.status,
+            to: nextStatus,
+          });
+        }
+        this.mem.tasks.set(stored.id, {
+          ...stored,
+          status: nextStatus,
+          position: item.position,
+          completedAt,
+          updatedAt: now,
+        });
+      }
+    } else {
+      await this.db.withTransaction(async (client) => {
+        for (const item of items) {
+          const nextStatus = item.status.trim().toUpperCase();
+          const curRes = await client.query<{ id: string; task_key: string; status: string; completed_at: string | null }>(
+            `SELECT id, task_key, status, completed_at FROM tasks WHERE id = $1 AND board_id = $2`,
+            [item.id, board.id],
+          );
+          if (curRes.rows.length === 0) continue;
+          const cur = curRes.rows[0];
+          const completedAt =
+            nextStatus === 'DONE'
+              ? cur.completed_at || now
+              : nextStatus !== cur.status
+                ? null
+                : cur.completed_at;
+          if (nextStatus !== cur.status) {
+            movedEvents.push({
+              taskId: cur.id,
+              key: cur.task_key,
+              from: cur.status,
+              to: nextStatus,
+            });
+          }
+          await client.query(
+            `UPDATE tasks
+             SET status = $2, position = $3, completed_at = $4::timestamptz, updated_at = NOW()
+             WHERE id = $1 AND board_id = $5`,
+            [item.id, nextStatus, item.position, completedAt, board.id],
+          );
+        }
+      });
+    }
+
+    for (const mv of movedEvents) {
+      await this.recordActivity({
+        taskId: mv.taskId,
+        boardId: board.id,
+        actorAccountId: null,
+        eventType: 'TASK_MOVED',
+        summary: `${mv.key}: статус ${mv.from} → ${mv.to}`,
+        payload: { from: mv.from, to: mv.to },
+      });
+    }
+
+    this.bus.emit(
+      'tasks',
+      'task_moved',
+      { boardId: board.id, updatedCount: items.length },
+      { boardId: board.id },
+    );
+
+    return { updatedCount: items.length };
   }
 
   async deleteTask(taskId: string): Promise<{ deleted: boolean; id: string }> {

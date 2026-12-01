@@ -7,6 +7,7 @@ import {
   TaskLinkType,
   TaskLinkView,
   TaskPerformerRole,
+  TaskReorderItem,
   TaskTrackerAccountView,
   TaskView,
 } from './types';
@@ -45,6 +46,13 @@ export class LemonTasksClient {
     return this.request('/boards', { method: 'POST', body: JSON.stringify(body) });
   }
 
+  updateBoard(boardIdOrSlug: string, body: Record<string, unknown>): Promise<TaskBoardView> {
+    return this.request(`/boards/${encodeURIComponent(boardIdOrSlug)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    });
+  }
+
   listTasks(query?: {
     boardId?: string;
     status?: string;
@@ -74,6 +82,13 @@ export class LemonTasksClient {
     return this.request(`/tasks/${encodeURIComponent(taskId)}`, {
       method: 'PATCH',
       body: JSON.stringify(body),
+    });
+  }
+
+  reorderTasks(boardId: string, items: TaskReorderItem[]): Promise<{ updatedCount: number }> {
+    return this.request(`/boards/${encodeURIComponent(boardId)}/tasks/reorder`, {
+      method: 'POST',
+      body: JSON.stringify({ items }),
     });
   }
 

@@ -74,6 +74,7 @@ export interface TaskTodoItem {
   scope?: 'PROJECT' | 'APP';
   targetAppName?: string;
   author?: string;
+  assigneeAccountIds?: string[];
   isReactive?: boolean;
   triggerType?: TaskReactiveTriggerType;
   triggerDescription?: string;
@@ -206,6 +207,12 @@ export interface BoardWorkspaceView {
   board: TaskBoardView;
   tasks: TaskView[];
   accounts: TaskTrackerAccountView[];
+}
+
+export interface TaskReorderItem {
+  id: string;
+  status: string;
+  position: number;
 }
 
 export interface TasksStreamEvent {
