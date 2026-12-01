@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "@lemon/core-combinator-sdk": "file:../../lemon-actions/packages/core-combinator-sdk",
+    "@lemon/heroes-sdk": "file:../../lemon-heroes/packages/heroes-sdk",
     "@lemon/media-hub-neurons": "file:../../lemon-actions/packages/lemon-media-hub-neurons",
     "@lemon/seasons-neurons": "file:../../lemon-actions/packages/lemon-seasons-neurons",
     "@lemon/tasks-sdk": "file:../packages/tasks-sdk",

@@ -13,11 +13,13 @@ COPY server/tsconfig.json server/nest-cli.json ./server/
 COPY server/src ./server/src
 
 RUN mkdir -p /workspace/server/node_modules/@lemon/tasks-sdk \
+  /workspace/server/node_modules/@lemon/heroes-sdk \
   /workspace/server/node_modules/@lemon/core-combinator \
   /workspace/server/node_modules/@lemon/core-combinator-sdk \
   /workspace/server/node_modules/@lemon/media-hub-neurons \
   /workspace/server/node_modules/@lemon/seasons-neurons \
   && cp -r /workspace/packages/tasks-sdk/package.json /workspace/packages/tasks-sdk/dist /workspace/server/node_modules/@lemon/tasks-sdk/ \
+  && tar -xzf /workspace/server/.docker-deps/lemon-heroes-sdk-*.tgz --strip-components=1 -C /workspace/server/node_modules/@lemon/heroes-sdk \
   && tar -xzf /workspace/server/.docker-deps/lemon-core-combinator-[0-9]*.tgz --strip-components=1 -C /workspace/server/node_modules/@lemon/core-combinator \
   && tar -xzf /workspace/server/.docker-deps/lemon-core-combinator-sdk-*.tgz --strip-components=1 -C /workspace/server/node_modules/@lemon/core-combinator-sdk \
   && tar -xzf /workspace/server/.docker-deps/lemon-media-hub-neurons-*.tgz --strip-components=1 -C /workspace/server/node_modules/@lemon/media-hub-neurons \

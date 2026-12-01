@@ -41,6 +41,7 @@ services:
       LEMON_MEDIA_HUB_PASSWORD: ${LEMON_MEDIA_HUB_PASSWORD:-lemon_admin_change_me}
       LEMON_CORE_API_URL: ${LEMON_CORE_API_URL:-http://host.docker.internal:3000/api}
       LEMON_TIMELINES_API_URL: ${LEMON_TIMELINES_API_URL:-http://host.docker.internal:3010/api}
+      LEMON_HEROES_API_URL: ${LEMON_HEROES_API_URL:-http://host.docker.internal:3050/api}
       NATS_URL: ${NATS_URL:-nats://host.docker.internal:4222}
       CORS_ORIGIN: ${CORS_ORIGIN:-*}
       NO_PROXY: "localhost,127.0.0.1,postgres,api,host.docker.internal,192.168.1.100"
