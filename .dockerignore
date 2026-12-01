@@ -1,0 +1,7 @@
+**/node_modules
+**/.angular
+.git
+coverage
+tmp
+**/dist-test
+server/uploads

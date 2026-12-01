@@ -3,8 +3,11 @@ WORKDIR /workspace
 
 COPY packages/tasks-sdk ./packages/tasks-sdk
 COPY web/package.json ./web/package.json
-RUN node -e "const fs=require('fs');const p=JSON.parse(fs.readFileSync('web/package.json','utf8'));delete p.dependencies['@lemon/tasks-sdk'];delete p.dependencies['@lemon/tasks-ui'];fs.writeFileSync('web/package.json',JSON.stringify(p,null,2));" \
-  && npm --prefix web install --no-audit --no-fund --no-package-lock
+COPY web/.docker-deps ./web/.docker-deps
+RUN node -e "const fs=require('fs');const p=JSON.parse(fs.readFileSync('web/package.json','utf8'));for(const [k,v] of Object.entries(p.dependencies||{})){if(typeof v==='string'&&v.startsWith('file:'))delete p.dependencies[k];}fs.writeFileSync('web/package.json',JSON.stringify(p,null,2));" \
+  && npm --prefix web install --no-audit --no-fund --no-package-lock \
+  && mkdir -p /workspace/web/node_modules/@lemon/themes \
+  && tar -xzf /workspace/web/.docker-deps/lemon-themes-*.tgz --strip-components=1 -C /workspace/web/node_modules/@lemon/themes
 
 COPY web ./web
 RUN npm --prefix web run build

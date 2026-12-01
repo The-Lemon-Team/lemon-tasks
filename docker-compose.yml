@@ -35,11 +35,16 @@ services:
       PORT: 3030
       DATABASE_URL: postgresql://${POSTGRES_USER:-lemon}:${POSTGRES_PASSWORD:-lemon_dev_password}@postgres:5432/${POSTGRES_DB:-lemon_tasks_db}
       LEMON_SEASONS_URL: ${LEMON_SEASONS_URL:-http://host.docker.internal:3001}
+      LEMON_SEASONS_TOKEN: ${LEMON_SEASONS_TOKEN:-lenta_adm_master_permanent_7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c}
       LEMON_MEDIA_HUB_URL: ${LEMON_MEDIA_HUB_URL:-http://host.docker.internal:3005}
+      LEMON_MEDIA_HUB_USERNAME: ${LEMON_MEDIA_HUB_USERNAME:-admin}
+      LEMON_MEDIA_HUB_PASSWORD: ${LEMON_MEDIA_HUB_PASSWORD:-lemon_admin_change_me}
       LEMON_CORE_API_URL: ${LEMON_CORE_API_URL:-http://host.docker.internal:3000/api}
       LEMON_TIMELINES_API_URL: ${LEMON_TIMELINES_API_URL:-http://host.docker.internal:3010/api}
       NATS_URL: ${NATS_URL:-nats://host.docker.internal:4222}
       CORS_ORIGIN: ${CORS_ORIGIN:-*}
+      NO_PROXY: "localhost,127.0.0.1,postgres,api,host.docker.internal,192.168.1.100"
+      no_proxy: "localhost,127.0.0.1,postgres,api,host.docker.internal,192.168.1.100"
     depends_on:
       postgres:
         condition: service_healthy
@@ -60,6 +65,8 @@ services:
       NODE_ENV: production
       MCP_PORT: 4330
       TASKS_API_URL: http://api:3030/api
+      NO_PROXY: "localhost,127.0.0.1,api,postgres,192.168.1.100"
+      no_proxy: "localhost,127.0.0.1,api,postgres,192.168.1.100"
     command: ["node", "dist/mcp/tasks-mcp.http.js"]
     depends_on:
       api:
