@@ -4,36 +4,36 @@
   role="dialog"
   aria-modal="true"
   aria-labelledby="create-board-modal-title"
-  class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
+  class="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm"
 >
-  <div class="w-full max-w-md rounded-2xl border border-slate-700 bg-slate-900 p-5 shadow-2xl">
-    <header class="flex items-center justify-between border-b border-slate-800 pb-3">
-      <h2 id="create-board-modal-title" class="text-sm font-bold text-white">Новая доска задач</h2>
-      <button type="button" (click)="close()" aria-label="Закрыть" class="rounded-lg px-2 py-1 text-xs text-slate-400 hover:bg-slate-800 hover:text-white">
+  <div class="floating-card w-full max-w-md rounded-2xl p-5">
+    <header class="flex items-center justify-between border-b border-tile-border pb-3">
+      <h2 id="create-board-modal-title" class="text-sm font-bold text-text-main">Новая доска задач</h2>
+      <button type="button" (click)="close()" aria-label="Закрыть" class="rounded-lg px-2 py-1 text-xs text-text-muted hover:bg-control-hover hover:text-text-main">
         ✕
       </button>
     </header>
 
     <form (ngSubmit)="submit()" class="mt-4 space-y-3 text-xs">
       <label class="block">
-        <span class="text-slate-400">Название доски</span>
-        <input [(ngModel)]="title" name="title" required placeholder="Например: Core Flows Sprint" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white" />
+        <span class="text-text-secondary">Название доски</span>
+        <input [(ngModel)]="title" name="title" required placeholder="Например: Core Flows Sprint" class="mt-1 w-full rounded-lg border border-control-border bg-control px-3 py-2 text-text-main placeholder:text-text-muted" />
       </label>
       <label class="block">
-        <span class="text-slate-400">Префикс ключей (напр. CF)</span>
-        <input [(ngModel)]="keyPrefix" name="keyPrefix" maxlength="5" placeholder="LT" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 uppercase text-white" />
+        <span class="text-text-secondary">Префикс ключей (напр. CF)</span>
+        <input [(ngModel)]="keyPrefix" name="keyPrefix" maxlength="5" placeholder="LT" class="mt-1 w-full rounded-lg border border-control-border bg-control px-3 py-2 uppercase text-text-main" />
       </label>
       <label class="block">
-        <span class="text-slate-400">Описание</span>
-        <textarea [(ngModel)]="description" name="description" rows="2" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"></textarea>
+        <span class="text-text-secondary">Описание</span>
+        <textarea [(ngModel)]="description" name="description" rows="2" class="mt-1 w-full rounded-lg border border-control-border bg-control px-3 py-2 text-text-main"></textarea>
       </label>
       <label class="block">
-        <span class="text-slate-400">TimeLines Board ID (для шаринга)</span>
-        <input [(ngModel)]="timelineBoardId" name="timelineBoardId" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white" />
+        <span class="text-text-secondary">TimeLines Board ID (для шаринга)</span>
+        <input [(ngModel)]="timelineBoardId" name="timelineBoardId" class="mt-1 w-full rounded-lg border border-control-border bg-control px-3 py-2 text-text-main" />
       </label>
-      <footer class="flex justify-end gap-2 border-t border-slate-800 pt-3">
-        <button type="button" (click)="close()" class="rounded-lg bg-slate-800 px-3 py-1.5 font-semibold text-slate-300 hover:bg-slate-700">Отмена</button>
-        <button type="submit" [disabled]="!title.trim()" class="rounded-lg bg-amber-500 px-4 py-1.5 font-bold text-slate-950 hover:bg-amber-400 disabled:opacity-40">Создать</button>
+      <footer class="flex justify-end gap-2 border-t border-tile-border pt-3">
+        <button type="button" (click)="close()" class="rounded-lg border border-control-border bg-control px-3 py-1.5 font-semibold text-text-secondary hover:bg-control-hover hover:text-text-main">Отмена</button>
+        <button type="submit" [disabled]="!title.trim()" class="rounded-lg bg-primary px-4 py-1.5 font-bold text-on-primary hover:opacity-90 disabled:opacity-40">Создать</button>
       </footer>
     </form>
   </div>

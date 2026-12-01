@@ -5,8 +5,33 @@
   <title>Lemon Tasks · Модульный трекер задач Lemon Stack</title>
   <base href="/" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="theme-color" content="#1b1d23" />
+  <script>
+    (function () {
+      try {
+        var root = document.documentElement;
+        var palette = 'atom';
+        var raw = localStorage.getItem('lemon_theme_state');
+        var storedMode = localStorage.getItem('color-scheme');
+        if (raw) {
+          var parsed = JSON.parse(raw);
+          if (parsed && (parsed.palette === 'atom' || parsed.palette === 'slate')) palette = parsed.palette;
+          if (!storedMode && parsed && (parsed.mode === 'light' || parsed.mode === 'dark')) storedMode = parsed.mode;
+        }
+        var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        var resolvedMode = storedMode === 'light' || storedMode === 'dark' ? storedMode : (prefersDark ? 'dark' : 'light');
+        root.setAttribute('data-theme', palette);
+        root.setAttribute('data-theme-mode', resolvedMode);
+        root.classList.toggle('dark', resolvedMode === 'dark');
+        root.classList.toggle('light', resolvedMode === 'light');
+        var metaScheme = document.querySelector('meta[name="color-scheme"]');
+        if (metaScheme) metaScheme.setAttribute('content', storedMode === 'light' || storedMode === 'dark' ? storedMode : 'light dark');
+      } catch (e) {}
+    })();
+  </script>
 </head>
-<body class="min-h-screen bg-slate-950 text-slate-100 antialiased">
+<body class="min-h-screen bg-platform text-text-main antialiased">
   <app-root></app-root>
 </body>
 </html>

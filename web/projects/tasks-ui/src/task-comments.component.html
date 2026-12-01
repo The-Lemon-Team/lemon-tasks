@@ -1,22 +1,22 @@
-<section class="flex flex-col gap-3 rounded-2xl border border-slate-800 bg-slate-950/70 p-4">
+<section class="flex flex-col gap-3 rounded-xl border border-tile-border bg-tile-subtle/80 p-4">
   <header class="flex flex-wrap items-center justify-between gap-2">
     <div class="flex items-center gap-2">
-      <h4 class="text-xs font-bold text-slate-100">
+      <h4 class="text-xs font-bold text-text-main">
         Комментарии ({{ comments().length }})
       </h4>
       @if (activeAccount(); as acc) {
-        <span class="rounded-full bg-slate-800 px-2 py-0.5 text-[10px] text-amber-200">
+        <span class="rounded-full border border-tile-border bg-tile px-2.5 py-0.5 text-[10px] font-medium text-primary">
           От имени: {{ acc.displayName }}
         </span>
       }
     </div>
 
-    <div class="flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-900 p-0.5 text-[10px]">
+    <div class="flex items-center gap-1 rounded-lg border border-control-border bg-control p-0.5 text-[10px]">
       <button
         type="button"
         (click)="sortMode.set('TOP')"
         class="rounded px-2 py-0.5 font-semibold transition"
-        [class]="sortMode() === 'TOP' ? 'bg-amber-500 text-slate-950' : 'text-slate-400 hover:text-white'"
+        [class]="sortMode() === 'TOP' ? 'bg-primary text-on-primary' : 'text-text-secondary hover:text-text-main'"
       >
         Топ
       </button>
@@ -24,7 +24,7 @@
         type="button"
         (click)="sortMode.set('NEWEST')"
         class="rounded px-2 py-0.5 font-semibold transition"
-        [class]="sortMode() === 'NEWEST' ? 'bg-amber-500 text-slate-950' : 'text-slate-400 hover:text-white'"
+        [class]="sortMode() === 'NEWEST' ? 'bg-primary text-on-primary' : 'text-text-secondary hover:text-text-main'"
       >
         Сначала новые
       </button>
@@ -38,13 +38,13 @@
       [(ngModel)]="newCommentBody"
       (keyup.enter)="submitTopLevel()"
       placeholder="Добавить комментарий от имени активного героя..."
-      class="flex-1 rounded-xl border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none"
+      class="flex-1 rounded-xl border border-control-border bg-control px-3 py-1.5 text-xs text-text-main placeholder:text-text-muted focus:border-primary focus:outline-none"
     />
     <button
       type="button"
       (click)="submitTopLevel()"
       [disabled]="!newCommentBody.trim()"
-      class="rounded-xl bg-amber-500 px-3 py-1.5 text-xs font-bold text-slate-950 hover:bg-amber-400 disabled:opacity-40"
+      class="rounded-xl bg-primary px-3 py-1.5 text-xs font-bold text-on-primary transition hover:opacity-90 disabled:opacity-40"
     >
       Отправить
     </button>
@@ -54,26 +54,28 @@
   <div class="flex flex-col gap-3">
     @for (node of threads(); track node.comment.id) {
       @let c = node.comment;
-      <div class="rounded-xl border border-slate-800/80 bg-slate-900/60 p-3">
+      <div class="rounded-xl border border-tile-border bg-tile p-3 shadow-sm">
         <div class="flex items-start justify-between gap-2">
-          <div class="flex items-center gap-2">
-            <span class="inline-flex h-6 w-6 items-center justify-center rounded-full bg-slate-800 text-[10px] font-bold text-amber-200">
+          <div class="flex items-center gap-2.5">
+            <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 border-primary-border bg-primary-container text-[10px] font-bold text-primary shadow-sm">
               {{ c.authorName.slice(0, 2).toUpperCase() }}
             </span>
-            <span class="text-xs font-bold text-slate-100">{{ c.authorName }}</span>
-            <span class="text-[10px] text-slate-500">{{ c.createdAt | date:'dd.MM HH:mm' }}</span>
-            @if (c.isPinned) {
-              <span class="rounded bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-bold text-amber-300">
-                📌 Закреплено
-              </span>
-            }
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs font-bold text-text-main">{{ c.authorName }}</span>
+              <span class="text-[10px] text-text-muted">{{ c.createdAt | date:'dd.MM HH:mm' }}</span>
+              @if (c.isPinned) {
+                <span class="rounded border border-primary-border bg-primary-container px-1.5 py-0.5 text-[9px] font-bold text-primary">
+                  📌 Закреплено
+                </span>
+              }
+            </div>
           </div>
 
           <div class="flex items-center gap-1 text-[10px]">
             <button
               type="button"
               (click)="pinToggled.emit({ commentId: c.id, isPinned: !c.isPinned })"
-              class="rounded px-1.5 py-0.5 text-slate-400 hover:bg-slate-800 hover:text-amber-200"
+              class="rounded px-1.5 py-0.5 text-text-muted transition hover:bg-control-hover hover:text-primary"
               [title]="c.isPinned ? 'Открепить' : 'Закрепить'"
             >
               📌
@@ -81,7 +83,7 @@
             <button
               type="button"
               (click)="commentDeleted.emit(c.id)"
-              class="rounded px-1.5 py-0.5 text-slate-500 hover:bg-rose-500/20 hover:text-rose-300"
+              class="rounded px-1.5 py-0.5 text-text-muted transition hover:bg-danger/15 hover:text-danger"
               title="Удалить"
             >
               ✕
@@ -89,14 +91,14 @@
           </div>
         </div>
 
-        <p class="mt-1.5 whitespace-pre-line text-xs text-slate-200">{{ c.body }}</p>
+        <p class="mt-2 whitespace-pre-line text-xs text-text-secondary">{{ c.body }}</p>
 
-        <div class="mt-2 flex items-center gap-3 text-[11px]">
+        <div class="mt-2.5 flex items-center gap-2.5 text-[11px]">
           <button
             type="button"
             (click)="likeToggled.emit(c.id)"
-            class="flex items-center gap-1 rounded-lg px-2 py-0.5 transition"
-            [class]="hasLiked(c) ? 'bg-amber-500/20 text-amber-300' : 'text-slate-400 hover:bg-slate-800'"
+            class="flex items-center gap-1 rounded-lg border px-2 py-0.5 transition"
+            [class]="hasLiked(c) ? 'border-primary-border bg-primary-container text-primary font-semibold' : 'border-control-border bg-control text-text-secondary hover:bg-control-hover'"
           >
             <span>👍</span>
             <span class="font-mono">{{ c.likesCount }}</span>
@@ -104,7 +106,7 @@
           <button
             type="button"
             (click)="openReply(c.id)"
-            class="rounded-lg px-2 py-0.5 font-semibold text-slate-400 hover:bg-slate-800 hover:text-white"
+            class="rounded-lg border border-transparent px-2 py-0.5 font-semibold text-text-secondary transition hover:border-control-border hover:bg-control-hover hover:text-text-main"
           >
             Ответить
           </button>
@@ -112,7 +114,7 @@
             <button
               type="button"
               (click)="toggleThread(c.id)"
-              class="rounded-lg px-2 py-0.5 font-semibold text-sky-300 hover:bg-sky-500/10"
+              class="rounded-lg px-2 py-0.5 font-semibold text-info transition hover:bg-info/10"
             >
               {{ isExpanded(c.id) ? 'Скрыть ответы' : 'Ответы (' + node.replies.length + ')' }}
             </button>
@@ -120,19 +122,19 @@
         </div>
 
         @if (replyingToId() === c.id) {
-          <div class="mt-2 flex gap-2 pl-4">
+          <div class="mt-2.5 flex gap-2 pl-4">
             <input
               type="text"
               [(ngModel)]="replyBody"
               (keyup.enter)="submitReply(c.id)"
               placeholder="Ответ на комментарий..."
-              class="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 text-xs text-white focus:border-amber-400 focus:outline-none"
+              class="flex-1 rounded-lg border border-control-border bg-control px-2.5 py-1 text-xs text-text-main focus:border-primary focus:outline-none"
             />
             <button
               type="button"
               (click)="submitReply(c.id)"
               [disabled]="!replyBody.trim()"
-              class="rounded-lg bg-amber-500 px-2.5 py-1 text-[11px] font-bold text-slate-950 disabled:opacity-40"
+              class="rounded-lg bg-primary px-2.5 py-1 text-[11px] font-bold text-on-primary disabled:opacity-40"
             >
               Ответить
             </button>
@@ -140,34 +142,37 @@
         }
 
         @if (node.replies.length > 0 && isExpanded(c.id)) {
-          <div class="mt-2.5 flex flex-col gap-2 border-l-2 border-slate-700 pl-3">
+          <div class="mt-2.5 flex flex-col gap-2 border-l-2 border-tile-border pl-3">
             @for (replyNode of node.replies; track replyNode.comment.id) {
               @let r = replyNode.comment;
-              <div class="rounded-lg bg-slate-950/70 p-2 text-xs">
+              <div class="rounded-lg border border-tile-border/80 bg-tile-subtle p-2.5 text-xs">
                 <div class="flex items-center justify-between gap-2">
-                  <div class="flex items-center gap-1.5">
-                    <span class="font-bold text-slate-200">{{ r.authorName }}</span>
-                    <span class="text-[10px] text-slate-500">{{ r.createdAt | date:'dd.MM HH:mm' }}</span>
+                  <div class="flex items-center gap-2">
+                    <span class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-tile-border-hover bg-tile text-[9px] font-bold text-primary">
+                      {{ r.authorName.slice(0, 2).toUpperCase() }}
+                    </span>
+                    <span class="font-bold text-text-main">{{ r.authorName }}</span>
+                    <span class="text-[10px] text-text-muted">{{ r.createdAt | date:'dd.MM HH:mm' }}</span>
                   </div>
                   <div class="flex items-center gap-2">
                     <button
                       type="button"
                       (click)="likeToggled.emit(r.id)"
                       class="text-[10px]"
-                      [class]="hasLiked(r) ? 'text-amber-300' : 'text-slate-400'"
+                      [class]="hasLiked(r) ? 'text-primary font-semibold' : 'text-text-muted hover:text-text-main'"
                     >
                       👍 {{ r.likesCount }}
                     </button>
                     <button
                       type="button"
                       (click)="commentDeleted.emit(r.id)"
-                      class="text-[10px] text-slate-500 hover:text-rose-300"
+                      class="text-[10px] text-text-muted hover:text-danger"
                     >
                       ✕
                     </button>
                   </div>
                 </div>
-                <p class="mt-1 text-slate-300">{{ r.body }}</p>
+                <p class="mt-1.5 text-text-secondary">{{ r.body }}</p>
               </div>
             }
           </div>
@@ -175,7 +180,7 @@
       </div>
     }
     @if (threads().length === 0) {
-      <p class="text-center text-[11px] text-slate-500">Пока нет комментариев.</p>
+      <p class="text-center text-[11px] text-text-muted">Пока нет комментариев.</p>
     }
   </div>
 </section>

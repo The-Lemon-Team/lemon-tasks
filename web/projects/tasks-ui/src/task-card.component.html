@@ -1,32 +1,48 @@
 <article
   (click)="taskClicked.emit(task())"
-  class="group cursor-pointer rounded-xl border bg-slate-950/85 p-3 transition hover:border-amber-400/60 hover:bg-slate-900"
-  [class]="selected() ? 'border-amber-400 ring-1 ring-amber-400/50' : 'border-slate-800'"
+  (keydown.enter)="taskClicked.emit(task())"
+  tabindex="0"
+  class="group cursor-pointer rounded-xl border bg-tile p-3 shadow-tile transition duration-150 hover:border-primary/60 hover:shadow-tile-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+  [class]="selected() ? 'border-primary ring-2 ring-primary/45 shadow-tile-hover' : 'border-tile-border'"
 >
+  <!-- Trello-style label bars -->
+  <div class="mb-2 flex items-center justify-between gap-2">
+    <div class="flex flex-wrap items-center gap-1.5">
+      @for (bar of trelloLabels(); track bar.label) {
+        <span
+          class="h-1.5 w-9 rounded-full"
+          [class]="bar.colorClass"
+          [title]="bar.label"
+        ></span>
+      }
+    </div>
+    @if (task().lemonCoreFlowId) {
+      <span class="rounded bg-info/15 px-1.5 py-0.5 font-mono text-[9px] font-bold text-info border border-info/30">
+        FLOW
+      </span>
+    }
+  </div>
+
   <header class="flex items-center justify-between gap-2">
     <div class="flex items-center gap-1.5">
-      <span class="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-300">
+      <span class="rounded border border-tile-border bg-tile-subtle px-1.5 py-0.5 font-mono text-[10px] font-bold text-primary">
         {{ task().key }}
       </span>
       <span class="rounded border px-1.5 py-0.5 text-[10px] font-semibold" [class]="priorityClass()">
         {{ task().priority }}
       </span>
     </div>
-    @if (task().lemonCoreFlowId) {
-      <span class="rounded bg-indigo-500/20 px-1.5 py-0.5 font-mono text-[9px] text-indigo-300">
-        FLOW
-      </span>
-    }
+    <span class="text-[10px] font-mono uppercase text-text-muted">{{ task().taskKind }}</span>
   </header>
 
-  <h4 class="mt-2 text-xs font-bold leading-snug text-slate-100 group-hover:text-amber-200">
+  <h4 class="mt-2 text-xs font-bold leading-snug text-text-main group-hover:text-primary transition-colors">
     {{ task().title }}
   </h4>
 
   @if (task().tags.length > 0) {
     <div class="mt-2 flex flex-wrap gap-1">
       @for (tag of task().tags.slice(0, 3); track tag) {
-        <span class="rounded-md bg-slate-800/90 px-1.5 py-0.5 text-[10px] text-slate-400">
+        <span class="rounded-md border border-tile-border/80 bg-tile-muted px-1.5 py-0.5 text-[10px] text-text-secondary">
           #{{ tag }}
         </span>
       }
@@ -34,43 +50,68 @@
   }
 
   @if (todoStats().total > 0) {
-    <div class="mt-2.5">
-      <div class="flex items-center justify-between text-[10px] text-slate-400">
-        <span>Чек-лист: {{ todoStats().completed }}/{{ todoStats().total }}</span>
-        <span class="font-mono">{{ todoStats().percent }}%</span>
+    <div class="mt-2.5 rounded-lg border border-tile-border/70 bg-tile-subtle/80 p-1.5">
+      <div class="flex items-center justify-between text-[10px] text-text-secondary">
+        <span [class]="todoStats().percent === 100 ? 'font-semibold text-success' : ''">
+          ☑ {{ todoStats().completed }}/{{ todoStats().total }}
+        </span>
+        <span class="font-mono text-text-muted">{{ todoStats().percent }}%</span>
       </div>
-      <div class="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+      <div class="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-tile-muted">
         <div
-          class="h-full rounded-full bg-emerald-500 transition-all"
+          class="h-full rounded-full transition-all"
+          [class]="todoStats().percent === 100 ? 'bg-success' : 'bg-primary'"
           [style.width.%]="todoStats().percent"
         ></div>
       </div>
     </div>
   }
 
-  <footer class="mt-3 flex items-center justify-between gap-2 border-t border-slate-800/80 pt-2">
-    <div class="flex -space-x-1.5 overflow-hidden">
+  <footer class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-tile-border/80 pt-2.5">
+    <!-- Separated Trello-style bordered avatars (no negative overlap) -->
+    <div class="flex flex-wrap items-center gap-1.5">
       @for (p of task().performers.slice(0, 4); track p.accountId) {
         <span
-          class="inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-900 bg-slate-800 text-[10px] font-bold text-amber-200"
+          class="inline-flex h-7 w-7 items-center justify-center overflow-hidden rounded-full border-2 text-[10px] font-bold shadow-sm transition-transform hover:scale-105"
+          [class]="avatarRingClass(p)"
           [title]="p.displayName + ' (' + p.role + ')'"
         >
-          {{ p.displayName.slice(0, 2).toUpperCase() }}
+          @if (p.avatarImageUrl) {
+            <img [src]="p.avatarImageUrl" alt="" class="h-full w-full rounded-full object-cover" />
+          } @else {
+            {{ p.displayName.slice(0, 2).toUpperCase() }}
+          }
+        </span>
+      }
+      @if (task().performers.length > 4) {
+        <span
+          class="inline-flex h-7 min-w-[1.75rem] items-center justify-center rounded-full border-2 border-tile-border-hover bg-tile-subtle px-1 text-[10px] font-bold text-text-secondary shadow-sm"
+          [title]="'Ещё исполнители: ' + (task().performers.length - 4)"
+        >
+          +{{ task().performers.length - 4 }}
         </span>
       }
       @if (task().performers.length === 0) {
-        <span class="text-[10px] text-slate-500">Без исполнителя</span>
+        <span class="rounded-full border border-dashed border-tile-border px-2 py-0.5 text-[10px] text-text-muted">
+          Без исполнителя
+        </span>
       }
     </div>
 
-    <div class="flex items-center gap-2 text-[10px] text-slate-400">
+    <div class="flex items-center gap-1.5 text-[10px] text-text-muted">
       @if (task().mediaAttachments.length > 0) {
-        <span title="Медиа-вложения">📎 {{ task().mediaAttachments.length }}</span>
+        <span class="rounded border border-tile-border/80 bg-tile-subtle px-1.5 py-0.5" title="Медиа-вложения">
+          📎 {{ task().mediaAttachments.length }}
+        </span>
       }
       @if (task().links.length > 0) {
-        <span title="Связанные задачи">🔗 {{ task().links.length }}</span>
+        <span class="rounded border border-tile-border/80 bg-tile-subtle px-1.5 py-0.5" title="Связанные задачи">
+          🔗 {{ task().links.length }}
+        </span>
       }
-      <span title="Комментарии">💬 {{ task().commentsCount }}</span>
+      <span class="rounded border border-tile-border/80 bg-tile-subtle px-1.5 py-0.5" title="Комментарии">
+        💬 {{ task().commentsCount }}
+      </span>
     </div>
   </footer>
 </article>

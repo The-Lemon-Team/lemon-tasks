@@ -4,80 +4,80 @@
   role="dialog"
   aria-modal="true"
   aria-labelledby="task-detail-modal-title"
-  class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-3 backdrop-blur-sm"
+  class="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3 backdrop-blur-sm"
 >
-  <div class="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-700 bg-slate-900 shadow-2xl">
-    <header class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 bg-slate-950/60 px-5 py-3">
+  <div class="floating-card flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl">
+    <header class="flex flex-wrap items-center justify-between gap-2 border-b border-tile-border bg-canvas/80 px-5 py-3">
       <div class="flex items-center gap-2">
-        <span class="rounded bg-amber-500/20 px-2 py-0.5 font-mono text-xs font-bold text-amber-300">
+        <span class="rounded border border-primary-border bg-primary-container px-2 py-0.5 font-mono text-xs font-bold text-primary">
           {{ task().key }}
         </span>
-        <span class="rounded bg-slate-800 px-2 py-0.5 text-[11px] font-semibold text-slate-300">
+        <span class="rounded border border-tile-border bg-tile-subtle px-2 py-0.5 text-[11px] font-semibold text-text-secondary">
           {{ task().status }}
         </span>
-        <span class="rounded bg-slate-800 px-2 py-0.5 text-[11px] text-sky-300">
+        <span class="rounded border border-info/30 bg-info/15 px-2 py-0.5 text-[11px] font-semibold text-info">
           {{ task().priority }}
         </span>
       </div>
 
       <div class="flex items-center gap-2 text-xs">
-        <button type="button" (click)="editing.set(!editing())" class="rounded-lg bg-slate-800 px-2.5 py-1 font-semibold text-slate-200 hover:bg-slate-700">
+        <button type="button" (click)="editing.set(!editing())" class="rounded-lg border border-control-border bg-control px-2.5 py-1 font-semibold text-text-main hover:bg-control-hover">
           {{ editing() ? 'Отмена правки' : 'Редактировать' }}
         </button>
-        <button type="button" (click)="taskDeleted.emit(task().id)" class="rounded-lg bg-rose-500/20 px-2.5 py-1 font-semibold text-rose-300 hover:bg-rose-500/30">
+        <button type="button" (click)="taskDeleted.emit(task().id)" class="rounded-lg border border-danger/35 bg-danger/15 px-2.5 py-1 font-semibold text-danger hover:bg-danger/25">
           Удалить
         </button>
-        <button type="button" (click)="closed.emit()" aria-label="Закрыть" class="rounded-lg px-2 py-1 text-slate-400 hover:bg-slate-800 hover:text-white">
+        <button type="button" (click)="closed.emit()" aria-label="Закрыть" class="rounded-lg px-2 py-1 text-text-muted hover:bg-control-hover hover:text-text-main">
           ✕
         </button>
       </div>
     </header>
 
-    <div class="grid flex-1 gap-4 overflow-y-auto p-5 lg:grid-cols-12">
+    <div class="grid flex-1 gap-4 overflow-y-auto p-5 lg:grid-cols-12 lemon-scrollbar">
       <!-- Main Left Column -->
       <div class="space-y-4 lg:col-span-7">
         @if (editing()) {
-          <div class="space-y-2.5 rounded-xl border border-slate-700 bg-slate-950/70 p-3 text-xs">
-            <input [(ngModel)]="editTitle" class="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 font-bold text-white" />
-            <textarea [(ngModel)]="editDescription" rows="3" class="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-white"></textarea>
+          <div class="space-y-2.5 rounded-xl border border-tile-border bg-tile-subtle p-3 text-xs">
+            <input [(ngModel)]="editTitle" class="w-full rounded-lg border border-control-border bg-control px-3 py-1.5 font-bold text-text-main" />
+            <textarea [(ngModel)]="editDescription" rows="3" class="w-full rounded-lg border border-control-border bg-control px-3 py-1.5 text-text-main"></textarea>
             <div class="grid grid-cols-2 gap-2">
-              <select [(ngModel)]="editStatus" class="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-white">
+              <select [(ngModel)]="editStatus" class="rounded-lg border border-control-border bg-control px-2 py-1.5 text-text-main">
                 @for (c of columns(); track c.id) {
                   <option [value]="c.id">{{ c.title }}</option>
                 }
               </select>
-              <select [(ngModel)]="editPriority" class="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-white">
+              <select [(ngModel)]="editPriority" class="rounded-lg border border-control-border bg-control px-2 py-1.5 text-text-main">
                 <option value="LOW">LOW</option>
                 <option value="MEDIUM">MEDIUM</option>
                 <option value="HIGH">HIGH</option>
                 <option value="CRITICAL">CRITICAL</option>
               </select>
             </div>
-            <button type="button" (click)="saveEdits()" class="rounded-lg bg-amber-500 px-3 py-1.5 font-bold text-slate-950">
+            <button type="button" (click)="saveEdits()" class="rounded-lg bg-primary px-3 py-1.5 font-bold text-on-primary">
               Сохранить изменения
             </button>
           </div>
         } @else {
           <div>
-            <h2 id="task-detail-modal-title" class="text-base font-bold text-white">{{ task().title }}</h2>
-            <p class="mt-1.5 whitespace-pre-line text-xs leading-relaxed text-slate-300">
+            <h2 id="task-detail-modal-title" class="text-base font-bold text-text-main">{{ task().title }}</h2>
+            <p class="mt-1.5 whitespace-pre-line text-xs leading-relaxed text-text-secondary">
               {{ task().description || 'Описание отсутствует.' }}
             </p>
           </div>
         }
 
         <!-- Checklist & Reactive Todos -->
-        <section class="rounded-xl border border-slate-800 bg-slate-950/60 p-3">
-          <h3 class="text-xs font-bold text-slate-200">Чек-лист &amp; Реактивные задачи ({{ task().todoItems.length }})</h3>
+        <section class="rounded-xl border border-tile-border bg-tile-subtle/80 p-3">
+          <h3 class="text-xs font-bold text-text-main">Чек-лист &amp; Реактивные задачи ({{ task().todoItems.length }})</h3>
           <div class="mt-2 space-y-1.5">
             @for (item of task().todoItems; track item.id) {
-              <div class="flex items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-900/70 px-2.5 py-1.5 text-xs">
+              <div class="flex items-center justify-between gap-2 rounded-lg border border-tile-border bg-tile px-2.5 py-1.5 text-xs">
                 <label class="flex flex-1 cursor-pointer items-center gap-2">
                   <input type="checkbox" [checked]="item.completed" (change)="todoToggled.emit({ taskId: task().id, todoId: item.id })" />
-                  <span [class]="item.completed ? 'line-through text-slate-500' : 'text-slate-100'">{{ item.title }}</span>
+                  <span [class]="item.completed ? 'line-through text-text-muted' : 'text-text-main'">{{ item.title }}</span>
                 </label>
                 @if (item.isReactive) {
-                  <span class="rounded bg-amber-500/20 px-1.5 py-0.5 font-mono text-[9px] text-amber-300">
+                  <span class="rounded border border-primary-border bg-primary-container px-1.5 py-0.5 font-mono text-[9px] font-semibold text-primary">
                     ⚡ {{ item.triggerType }}
                   </span>
                 }
@@ -85,28 +85,28 @@
             }
           </div>
           <div class="mt-2 flex flex-wrap gap-1.5 text-xs">
-            <input [(ngModel)]="newTodoTitle" (keyup.enter)="addTodo()" placeholder="Новый пункт чек-листа..." class="flex-1 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-white" />
-            <label class="flex items-center gap-1 text-[11px] text-slate-300">
+            <input [(ngModel)]="newTodoTitle" (keyup.enter)="addTodo()" placeholder="Новый пункт чек-листа..." class="flex-1 rounded-lg border border-control-border bg-control px-2.5 py-1 text-text-main" />
+            <label class="flex items-center gap-1 text-[11px] text-text-secondary">
               <input type="checkbox" [(ngModel)]="newTodoReactive" /> ⚡
             </label>
             @if (newTodoReactive) {
-              <select [(ngModel)]="newTodoTrigger" class="rounded-lg border border-slate-700 bg-slate-900 px-1.5 py-1 text-[10px] text-white">
+              <select [(ngModel)]="newTodoTrigger" class="rounded-lg border border-control-border bg-control px-1.5 py-1 text-[10px] text-text-main">
                 <option value="FLOW_EVENT">FLOW_EVENT</option>
                 <option value="SERVICE_REGISTERED">SERVICE_REGISTERED</option>
                 <option value="HEALTHCHECK_PING">HEALTHCHECK_PING</option>
               </select>
             }
-            <button type="button" (click)="addTodo()" [disabled]="!newTodoTitle.trim()" class="rounded-lg bg-slate-800 px-2.5 py-1 font-semibold text-amber-200 hover:bg-slate-700 disabled:opacity-40">
+            <button type="button" (click)="addTodo()" [disabled]="!newTodoTitle.trim()" class="rounded-lg border border-control-border bg-control px-2.5 py-1 font-semibold text-primary hover:bg-control-hover disabled:opacity-40">
               + Пункт
             </button>
           </div>
         </section>
 
         <!-- Media Hub Attachments -->
-        <section class="rounded-xl border border-slate-800 bg-slate-950/60 p-3">
+        <section class="rounded-xl border border-tile-border bg-tile-subtle/80 p-3">
           <div class="flex items-center justify-between">
-            <h3 class="text-xs font-bold text-slate-200">Медиа (Media Hub Neurons)</h3>
-            <label class="cursor-pointer rounded-lg bg-indigo-500/20 px-2.5 py-1 text-[11px] font-semibold text-indigo-200 hover:bg-indigo-500/30">
+            <h3 class="text-xs font-bold text-text-main">Медиа (Media Hub Neurons)</h3>
+            <label class="cursor-pointer rounded-lg border border-info/30 bg-info/15 px-2.5 py-1 text-[11px] font-semibold text-info hover:bg-info/25">
               + Загрузить файл
               <input type="file" (change)="onFileSelected($event)" class="hidden" />
             </label>
@@ -114,14 +114,14 @@
           @if (task().mediaAttachments.length > 0) {
             <div class="mt-2 grid grid-cols-2 gap-2">
               @for (m of task().mediaAttachments; track m.id) {
-                <a [href]="m.url" target="_blank" class="flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-900 p-2 text-[11px] text-slate-200 hover:border-amber-400/50">
+                <a [href]="m.url" target="_blank" class="platform-tile platform-tile-hover flex items-center gap-2 p-2 text-[11px] text-text-main">
                   <span>📎</span>
                   <span class="truncate">{{ m.filename || m.url }}</span>
                 </a>
               }
             </div>
           } @else {
-            <p class="mt-1.5 text-[11px] text-slate-500">Вложений пока нет.</p>
+            <p class="mt-1.5 text-[11px] text-text-muted">Вложений пока нет.</p>
           }
         </section>
 
@@ -138,27 +138,30 @@
 
       <!-- Right Meta & Integrations Column -->
       <aside class="space-y-4 lg:col-span-5">
-        <!-- Hero Performers -->
-        <section class="rounded-xl border border-slate-800 bg-slate-950/60 p-3 text-xs">
-          <h3 class="font-bold text-slate-200">Исполнители (Герои)</h3>
-          <div class="mt-2 flex flex-wrap gap-1.5">
+        <!-- Hero Performers (Separated Bordered Avatars) -->
+        <section class="rounded-xl border border-tile-border bg-tile-subtle/80 p-3 text-xs">
+          <h3 class="font-bold text-text-main">Исполнители (Герои)</h3>
+          <div class="mt-2 flex flex-wrap gap-2">
             @for (p of task().performers; track p.accountId) {
-              <span class="inline-flex items-center gap-1.5 rounded-full border border-slate-700 bg-slate-900 px-2.5 py-1 text-[11px] text-slate-200">
-                <span>{{ p.displayName }}</span>
-                <span class="text-[9px] text-amber-300">{{ p.role }}</span>
-                <button type="button" (click)="performerRemoved.emit({ taskId: task().id, accountId: p.accountId })" class="text-slate-500 hover:text-rose-300">✕</button>
+              <span class="inline-flex items-center gap-2 rounded-full border border-tile-border bg-tile px-2.5 py-1 text-[11px] text-text-main shadow-sm">
+                <span class="inline-flex h-5 w-5 items-center justify-center rounded-full border-2 border-primary-border bg-primary-container text-[9px] font-bold text-primary">
+                  {{ p.displayName.slice(0, 2).toUpperCase() }}
+                </span>
+                <span class="font-medium">{{ p.displayName }}</span>
+                <span class="text-[9px] font-bold text-primary">{{ p.role }}</span>
+                <button type="button" (click)="performerRemoved.emit({ taskId: task().id, accountId: p.accountId })" class="text-text-muted hover:text-danger">✕</button>
               </span>
             }
           </div>
           @if (unassignedAccounts().length > 0) {
-            <div class="mt-2 flex gap-1.5">
-              <select [(ngModel)]="selectedPerformerId" class="flex-1 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-[11px] text-white">
+            <div class="mt-2.5 flex gap-1.5">
+              <select [(ngModel)]="selectedPerformerId" class="flex-1 rounded-lg border border-control-border bg-control px-2 py-1 text-[11px] text-text-main">
                 <option value="">Выбрать героя...</option>
                 @for (acc of unassignedAccounts(); track acc.id) {
                   <option [value]="acc.id">{{ acc.displayName }}</option>
                 }
               </select>
-              <button type="button" (click)="addPerformer()" [disabled]="!selectedPerformerId" class="rounded-lg bg-amber-500/20 px-2.5 py-1 text-[11px] font-semibold text-amber-200 disabled:opacity-40">
+              <button type="button" (click)="addPerformer()" [disabled]="!selectedPerformerId" class="rounded-lg border border-primary-border bg-primary-container px-2.5 py-1 text-[11px] font-semibold text-primary disabled:opacity-40">
                 + Герой
               </button>
             </div>
@@ -166,50 +169,50 @@
         </section>
 
         <!-- Linked Tasks -->
-        <section class="rounded-xl border border-slate-800 bg-slate-950/60 p-3 text-xs">
-          <h3 class="font-bold text-slate-200">Связанные задачи ({{ task().links.length }})</h3>
+        <section class="rounded-xl border border-tile-border bg-tile-subtle/80 p-3 text-xs">
+          <h3 class="font-bold text-text-main">Связанные задачи ({{ task().links.length }})</h3>
           <div class="mt-2 space-y-1.5">
             @for (l of task().links; track l.id) {
-              <div class="flex items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1.5 text-[11px]">
+              <div class="flex items-center justify-between gap-2 rounded-lg border border-tile-border bg-tile px-2.5 py-1.5 text-[11px]">
                 <div class="min-w-0">
-                  <span class="font-mono text-[10px] text-amber-300">{{ l.linkType }}</span>
-                  <span class="ml-1.5 font-semibold text-slate-100">{{ l.peerTask?.key }} · {{ l.peerTask?.title }}</span>
+                  <span class="font-mono text-[10px] font-bold text-primary">{{ l.linkType }}</span>
+                  <span class="ml-1.5 font-semibold text-text-main">{{ l.peerTask?.key }} · {{ l.peerTask?.title }}</span>
                 </div>
-                <button type="button" (click)="linkRemoved.emit({ taskId: task().id, linkId: l.id })" class="text-slate-500 hover:text-rose-300">✕</button>
+                <button type="button" (click)="linkRemoved.emit({ taskId: task().id, linkId: l.id })" class="text-text-muted hover:text-danger">✕</button>
               </div>
             }
           </div>
           <div class="mt-2 flex gap-1.5">
-            <select [(ngModel)]="linkType" class="rounded-lg border border-slate-700 bg-slate-900 px-1.5 py-1 text-[10px] text-white">
+            <select [(ngModel)]="linkType" class="rounded-lg border border-control-border bg-control px-1.5 py-1 text-[10px] text-text-main">
               <option value="RELATES_TO">RELATES_TO</option>
               <option value="SUBTASK">SUBTASK</option>
               <option value="BLOCKS">BLOCKS</option>
               <option value="BLOCKED_BY">BLOCKED_BY</option>
             </select>
-            <select [(ngModel)]="linkTargetId" class="flex-1 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-[10px] text-white">
+            <select [(ngModel)]="linkTargetId" class="flex-1 rounded-lg border border-control-border bg-control px-2 py-1 text-[10px] text-text-main">
               <option value="">Привязать задачу...</option>
               @for (other of linkableTasks(); track other.id) {
                 <option [value]="other.id">{{ other.key }} · {{ other.title }}</option>
               }
             </select>
-            <button type="button" (click)="addLink()" [disabled]="!linkTargetId" class="rounded-lg bg-slate-800 px-2 py-1 text-[10px] font-semibold text-slate-200 disabled:opacity-40">
+            <button type="button" (click)="addLink()" [disabled]="!linkTargetId" class="rounded-lg border border-control-border bg-control px-2 py-1 text-[10px] font-semibold text-text-main disabled:opacity-40">
               🔗
             </button>
           </div>
         </section>
 
         <!-- Lemon Stack Bridges -->
-        <section class="space-y-2 rounded-xl border border-slate-800 bg-slate-950/60 p-3 text-xs">
-          <h3 class="font-bold text-slate-200">Интеграции Lemon Stack</h3>
-          <button type="button" (click)="seasonsSynced.emit(task().id)" class="w-full rounded-lg bg-emerald-500/20 px-3 py-1.5 text-left font-semibold text-emerald-200 hover:bg-emerald-500/30">
+        <section class="space-y-2 rounded-xl border border-tile-border bg-tile-subtle/80 p-3 text-xs">
+          <h3 class="font-bold text-text-main">Интеграции Lemon Stack</h3>
+          <button type="button" (click)="seasonsSynced.emit(task().id)" class="w-full rounded-lg border border-success/35 bg-success/15 px-3 py-1.5 text-left font-semibold text-success hover:bg-success/25">
             🌱 Синхронизировать в Lemon Seasons (feed-app)
           </button>
-          <button type="button" (click)="impulseTriggered.emit({ taskId: task().id, triggerType: 'FLOW_EVENT' })" class="w-full rounded-lg bg-amber-500/20 px-3 py-1.5 text-left font-semibold text-amber-200 hover:bg-amber-500/30">
+          <button type="button" (click)="impulseTriggered.emit({ taskId: task().id, triggerType: 'FLOW_EVENT' })" class="w-full rounded-lg border border-primary-border bg-primary-container px-3 py-1.5 text-left font-semibold text-primary hover:opacity-90">
             ⚡ Послать импульс lemon-core (FLOW_EVENT)
           </button>
           <div class="flex gap-1.5 pt-1">
-            <input [(ngModel)]="timelineBoardId" class="flex-1 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-[11px] text-white" placeholder="board-global-day" />
-            <button type="button" (click)="timelineShared.emit({ taskId: task().id, boardId: timelineBoardId })" class="rounded-lg bg-indigo-500/20 px-2.5 py-1 text-[11px] font-semibold text-indigo-200 hover:bg-indigo-500/30">
+            <input [(ngModel)]="timelineBoardId" class="flex-1 rounded-lg border border-control-border bg-control px-2 py-1 text-[11px] text-text-main" placeholder="board-global-day" />
+            <button type="button" (click)="timelineShared.emit({ taskId: task().id, boardId: timelineBoardId })" class="rounded-lg border border-info/35 bg-info/15 px-2.5 py-1 text-[11px] font-semibold text-info hover:bg-info/25">
               🕒 В TimeLines
             </button>
           </div>

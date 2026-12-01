@@ -2,6 +2,15 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 import { TaskBoardView, TaskView } from '@lemon/tasks-sdk';
 import { TaskCardComponent } from './task-card.component';
 
+const COLUMN_DOT_CLASSES: Record<string, string> = {
+  slate: 'bg-text-muted',
+  sky: 'bg-info',
+  amber: 'bg-warning',
+  indigo: 'bg-indigo-400',
+  emerald: 'bg-success',
+  rose: 'bg-danger',
+};
+
 @Component({
   selector: 'lemon-tasks-board',
   standalone: true,
@@ -21,6 +30,10 @@ export class TasksBoardComponent {
   readonly columnsSorted = computed(() =>
     [...this.board().columns].sort((a, b) => a.order - b.order),
   );
+
+  columnDotClass(color?: string): string {
+    return (color && COLUMN_DOT_CLASSES[color]) || 'bg-primary';
+  }
 
   tasksInColumn(columnId: string): TaskView[] {
     return this.tasks().filter((t) => t.status === columnId);
