@@ -2,6 +2,7 @@ export type TaskPriority = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
 export type TaskKind = 'TASK' | 'STORY' | 'BUG' | 'EPIC' | 'FLOW_TASK';
 export type TaskPerformerRole = 'LEAD' | 'PERFORMER' | 'REVIEWER' | 'OBSERVER';
 export type TaskLinkType = 'SUBTASK' | 'BLOCKS' | 'BLOCKED_BY' | 'RELATES_TO' | 'DUPLICATES';
+export type TowerBoardElement = 'GENESIS' | 'FIRE' | 'WATER' | 'AIR' | 'EARTH';
 
 export type TaskReactiveTriggerType =
   | 'MANUAL'
@@ -224,4 +225,36 @@ export interface TasksStreamEvent {
   actorId?: string | null;
   payload: Record<string, unknown>;
   timestamp: string;
+}
+
+export interface ExternalSpaceTaskInput {
+  id: string;
+  title: string;
+  description?: string | null;
+  towerElement?: string | null;
+  issuer?: string | null;
+  rewardAmount?: number;
+  currency?: string;
+  rewards?: Array<{ currency: string; amount: number }>;
+  status?: string;
+  assigneeActorId?: string | null;
+  participants?: string[];
+  steps?: Array<{
+    stepId?: string;
+    title: string;
+    status?: string;
+    assigneeActorId?: string | null;
+  }>;
+  projectSlug?: string | null;
+  sourceBoardId?: string | null;
+  sourceNoteId?: string | null;
+}
+
+export interface EconomyTasksMigrationReport {
+  sourceUrl: string;
+  boardsEnsured: string[];
+  tasksScanned: number;
+  tasksMigrated: number;
+  tasksSkipped: number;
+  boardMapping: Record<string, string>;
 }

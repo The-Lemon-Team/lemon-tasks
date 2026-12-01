@@ -387,11 +387,13 @@ export function resolveDefaultBoardBackground(
 ): BoardBackgroundConfig {
   const key = `${board.slug} ${board.keyPrefix} ${board.towerElement ?? ''}`.toLowerCase();
   let patternId: BoardPatternId = DEFAULT_BOARD_PATTERN_ID;
-  if (key.includes('vibe') || key.includes('vr') || key.includes('air') || key.includes('cyber')) {
+  if (key.includes('vibe') || key.includes('vr') || key.includes('air') || key.includes('wind') || key.includes('cyber')) {
     patternId = 'CYBER_METROPOLIS';
-  } else if (key.includes('earth') || key.includes('green') || key.includes('zen')) {
+  } else if (key.includes('water') || key.includes('wtr')) {
+    patternId = 'COASTAL_HARBOR';
+  } else if (key.includes('earth') || key.includes('erth') || key.includes('green') || key.includes('zen')) {
     patternId = 'MOUNTAIN_PEAKS';
-  } else if (key.includes('city') || key.includes('urban') || key.includes('core')) {
+  } else if (key.includes('genesis') || key.includes('city') || key.includes('urban') || key.includes('core')) {
     patternId = 'URBAN_MINIMAL';
   } else if (key.includes('lemon') || key.includes('lt') || key.includes('fire')) {
     patternId = 'COZY_VALLEY';

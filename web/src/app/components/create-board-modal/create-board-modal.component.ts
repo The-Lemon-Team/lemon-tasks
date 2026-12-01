@@ -67,6 +67,7 @@ export class CreateBoardModalComponent {
   keyPrefix = '';
   description = '';
   timelineBoardId = 'board-global-day';
+  towerElement = '';
   newColumnTitle = '';
 
   readonly columns = signal<DraftBoardColumn[]>(DEFAULT_DRAFT_COLUMNS.map((c) => ({ ...c })));
@@ -196,6 +197,7 @@ export class CreateBoardModalComponent {
       keyPrefix: this.keyPrefix.trim().toUpperCase() || undefined,
       description: this.description.trim() || undefined,
       timelineBoardId: this.timelineBoardId.trim() || undefined,
+      towerElement: this.towerElement.trim().toUpperCase() || undefined,
       columns: validCols.length > 0 ? validCols : undefined,
       backgroundConfig: this.useProjectTheme() ? null : { ...this.selectedBackground() },
     });
@@ -207,6 +209,7 @@ export class CreateBoardModalComponent {
     this.keyPrefix = '';
     this.description = '';
     this.timelineBoardId = 'board-global-day';
+    this.towerElement = '';
     this.newColumnTitle = '';
     this.showMoreThemes.set(false);
     this.useProjectTheme.set(false);

@@ -7,6 +7,7 @@ import {
   computeCrossInsertIndexCached,
   computeEdgeScrollVelocity,
   computeIntraInsertIndex,
+  computeIntraInsertIndexHorizontal,
   CrossInsertTarget,
   DEFAULT_CARD_GAP_PX,
   DEFAULT_CARD_HEIGHT,
@@ -20,12 +21,22 @@ import {
   TOUCH_ACTIVATION_TOLERANCE_PX,
 } from './board-dnd.utils';
 
+export type TrelloDndAxis = 'y' | 'x';
+
 export interface TrelloDndConfig<T> {
   ngZone: NgZone;
+  axis?: TrelloDndAxis;
   gapPx?: number;
+  defaultWidthPx?: number;
   defaultHeightPx?: number;
   /** Optional tilt angle in degrees while dragging (default 3.2deg for Trello cards, 0 for flat lists). */
   tiltDeg?: number;
+  /** CSS selector for drag handle elements (default '[data-dnd-handle]'). */
+  handleSelector?: string;
+  /** When true, drag only starts from an element matching handleSelector. */
+  requireHandle?: boolean;
+  /** Optional guard evaluated on pointerdown (e.g., block when another controller is dragging). */
+  canStartDrag?: () => boolean;
   getContainerIds: () => string[];
   getItems: () => readonly T[];
   getItemId: (item: T) => string;
@@ -43,9 +54,13 @@ const INTERACTIVE_SELECTOR = 'input, label, button, a, select, textarea, [data-d
 
 export class TrelloDndController<T> {
   private readonly ngZone: NgZone;
+  private readonly axis: TrelloDndAxis;
   private readonly gapPx: number;
+  private readonly defaultWidthPx: number;
   private readonly defaultHeightPx: number;
   private readonly tiltDeg: number;
+  private readonly handleSelector: string;
+  private readonly requireHandle: boolean;
 
   // Reactive state signals (updated ONLY on dragStart / discrete slot change / dragEnd)
   readonly activeId = signal<string | null>(null);
@@ -76,6 +91,7 @@ export class TrelloDndController<T> {
   private boardScrollRect: { left: number; right: number; top: number; bottom: number } | null = null;
   private boardInitialScrollLeft = 0;
   private originScrollTop = 0;
+  private originScrollLeft = 0;
   private reducedMotion = false;
 
   private pendingDrag: {
@@ -114,9 +130,15 @@ export class TrelloDndController<T> {
 
   constructor(private readonly config: TrelloDndConfig<T>) {
     this.ngZone = config.ngZone;
+    this.axis = config.axis ?? 'y';
     this.gapPx = config.gapPx ?? DEFAULT_CARD_GAP_PX;
+    this.defaultWidthPx = config.defaultWidthPx ?? 260;
     this.defaultHeightPx = config.defaultHeightPx ?? DEFAULT_CARD_HEIGHT;
     this.tiltDeg = config.tiltDeg ?? DND_OVERLAY_TILT_DEG;
+    this.handleSelector = config.handleSelector ?? '[data-dnd-handle]';
+    this.requireHandle = config.requireHandle ?? false;
+    this.activeWidth.set(this.defaultWidthPx);
+    this.activeHeight.set(this.defaultHeightPx);
   }
 
   registerContainer(containerId: string, el: HTMLElement | null): void {
@@ -127,6 +149,10 @@ export class TrelloDndController<T> {
   registerItem(itemId: string, el: HTMLElement | null): void {
     if (el) this.itemNodes.set(itemId, el);
     else this.itemNodes.delete(itemId);
+  }
+
+  getItemElement(itemId: string): HTMLElement | null {
+    return this.itemNodes.get(itemId) ?? null;
   }
 
   registerOverlay(el: HTMLElement | null): void {
@@ -150,10 +176,35 @@ export class TrelloDndController<T> {
    * Zero layout shifts — works for both cross-column insertion and intra-column sorting.
    */
   getCardNudgeY(containerId: string, itemId: string, indexInContainer: number): number {
+    return this.getItemNudge(containerId, itemId, indexInContainer);
+  }
+
+  /**
+   * Computes pure GPU `translate3d` X-displacement (`nudgeX`) for horizontal row items (e.g. columns).
+   */
+  getItemNudgeX(containerId: string, itemId: string, indexInContainer: number): number {
+    return this.getItemNudge(containerId, itemId, indexInContainer);
+  }
+
+  /**
+   * Computes pure GPU `translate3d` X-offset for the dragged item's placeholder slot in horizontal mode
+   * so the recessed Trello landing slot glides along to the target column position.
+   */
+  getActiveItemShiftX(): number {
+    if (this.axis !== 'x' || !this.activeId()) return 0;
+    const targetIdx = this.intraInsertIndex();
+    if (targetIdx === null || this.originIndex < 0 || targetIdx === this.originIndex) {
+      return 0;
+    }
+    const step = this.activeWidth() + this.gapPx;
+    return (targetIdx - this.originIndex) * step;
+  }
+
+  private getItemNudge(containerId: string, itemId: string, indexInContainer: number): number {
     const active = this.activeId();
     if (!active) return 0;
 
-    const step = this.activeHeight() + this.gapPx;
+    const step = (this.axis === 'x' ? this.activeWidth() : this.activeHeight()) + this.gapPx;
 
     // 1. Foreign container hovered with an open cross-insert slot
     const cross = this.crossInsertTarget();
@@ -161,7 +212,7 @@ export class TrelloDndController<T> {
       return indexInContainer >= cross.index ? step : 0;
     }
 
-    // 2. Origin container intra-column reorder (only when hovering own container)
+    // 2. Origin container intra-container reorder (only when hovering own container)
     if (
       this.originContainerId() === containerId &&
       this.overContainerId() === containerId &&
@@ -207,12 +258,21 @@ export class TrelloDndController<T> {
   onPointerDown(event: PointerEvent, item: T): void {
     if (typeof window === 'undefined') return;
     if (event.pointerType === 'mouse' && event.button !== 0) return;
+    if (this.config.canStartDrag && !this.config.canStartDrag()) return;
 
     const targetEl = event.target as HTMLElement | null;
-    const fromHandle = Boolean(targetEl?.closest('[data-dnd-handle]'));
-    if (!fromHandle && targetEl?.closest(INTERACTIVE_SELECTOR)) {
+    const handleEl = targetEl?.closest(this.handleSelector) as HTMLElement | null;
+    const interactiveEl = targetEl?.closest(INTERACTIVE_SELECTOR) as HTMLElement | null;
+    if (interactiveEl) {
+      if (interactiveEl.matches('[data-dnd-ignore]')) return;
+      if (!handleEl || (handleEl !== interactiveEl && handleEl.contains(interactiveEl))) {
+        return;
+      }
+    }
+    if (this.requireHandle && !handleEl) {
       return;
     }
+    const fromHandle = Boolean(handleEl);
 
     // Ignore secondary pointers while a drag is already active
     if (this.pendingDrag && this.dragStarted && event.pointerId !== this.pendingDrag.pointerId) {
@@ -426,6 +486,7 @@ export class TrelloDndController<T> {
           width: cr.width,
           height: cr.height,
           initialScrollTop: cEl.scrollTop,
+          initialScrollLeft: cEl.scrollLeft,
         });
       }
       const cItems = draft[cid] || [];
@@ -438,11 +499,18 @@ export class TrelloDndController<T> {
           top: r.top,
           bottom: r.bottom,
           height: r.height,
+          left: r.left,
+          right: r.right,
+          width: r.width,
           offsetTop: el.offsetTop,
+          offsetLeft: el.offsetLeft,
         });
       }
     }
-    this.originScrollTop = this.cachedContainers.get(originContainer)?.initialScrollTop ?? 0;
+    const originCachedContainer = this.cachedContainers.get(originContainer);
+    this.originScrollTop = originCachedContainer?.initialScrollTop ?? 0;
+    this.originScrollLeft =
+      originCachedContainer?.initialScrollLeft ?? (this.boardScrollEl?.scrollLeft ?? 0);
 
     this.dragStarted = true;
     this.lastFrameTs = typeof performance !== 'undefined' ? performance.now() : 0;
@@ -495,13 +563,16 @@ export class TrelloDndController<T> {
     const cx = this.currentOverlayX + this.initialWidth / 2;
     const cy = this.currentOverlayY + this.initialHeight / 2;
     const containerIds = this.config.getContainerIds();
-    const targetContainerId = findTargetContainerCached(
-      cx,
-      cy,
-      this.cachedContainers,
-      containerIds,
-      boardScrollDeltaX,
-    );
+    const targetContainerId =
+      containerIds.length === 1
+        ? containerIds[0]
+        : findTargetContainerCached(
+            cx,
+            cy,
+            this.cachedContainers,
+            containerIds,
+            boardScrollDeltaX,
+          );
     const activeId = this.pendingDrag.id;
 
     let nextOver = this.overContainerId();
@@ -516,15 +587,29 @@ export class TrelloDndController<T> {
       if (targetContainerId === this.originContainer) {
         const originItems = this.draft[targetContainerId] || [];
         const containerEl = this.containerNodes.get(targetContainerId);
-        const scrollDeltaY = (containerEl?.scrollTop ?? 0) - this.originScrollTop;
-        nextIntra = computeIntraInsertIndex(
-          cy,
-          originItems,
-          activeId,
-          this.cachedRects,
-          scrollDeltaY,
-          this.intraInsertIndex(),
-        );
+        if (this.axis === 'x') {
+          const scrollDeltaX = containerEl
+            ? containerEl.scrollLeft - this.originScrollLeft
+            : boardScrollDeltaX;
+          nextIntra = computeIntraInsertIndexHorizontal(
+            cx,
+            originItems,
+            activeId,
+            this.cachedRects,
+            scrollDeltaX,
+            this.intraInsertIndex(),
+          );
+        } else {
+          const scrollDeltaY = (containerEl?.scrollTop ?? 0) - this.originScrollTop;
+          nextIntra = computeIntraInsertIndex(
+            cy,
+            originItems,
+            activeId,
+            this.cachedRects,
+            scrollDeltaY,
+            this.intraInsertIndex(),
+          );
+        }
         nextCross = null;
       } else {
         nextIntra = this.originIndex;
@@ -598,7 +683,11 @@ export class TrelloDndController<T> {
   private performEdgeAutoScroll(dtSec: number): boolean {
     let scrolled = false;
 
-    if (this.boardScrollEl && this.boardScrollRect) {
+    if (
+      this.boardScrollEl &&
+      this.boardScrollRect &&
+      this.boardScrollEl.scrollWidth > this.boardScrollEl.clientWidth
+    ) {
       const vx = computeEdgeScrollVelocity(
         this.latestClientX,
         this.boardScrollRect.left,
@@ -613,6 +702,10 @@ export class TrelloDndController<T> {
           scrolled = true;
         }
       }
+    }
+
+    if (this.axis !== 'y') {
+      return scrolled;
     }
 
     const over = this.overContainerId();
@@ -845,6 +938,8 @@ export class TrelloDndController<T> {
     this.cachedRects.clear();
     this.cachedContainers.clear();
     this.boardScrollRect = null;
+    this.originScrollTop = 0;
+    this.originScrollLeft = 0;
     this.overlayEl = null;
 
     if (keepClickGuard && typeof performance !== 'undefined') {
@@ -855,6 +950,7 @@ export class TrelloDndController<T> {
 
     this.activeId.set(null);
     this.activeItem.set(null);
+    this.activeWidth.set(this.defaultWidthPx);
     this.activeHeight.set(this.defaultHeightPx);
     this.originContainerId.set(null);
     this.overContainerId.set(null);

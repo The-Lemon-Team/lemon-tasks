@@ -1,6 +1,6 @@
 <div class="flex min-h-0 flex-1 flex-col">
   <!-- Compact Single-Row Trello Board Bar -->
-  <div class="shrink-0 border-b border-panel-border/80 bg-panel/95 px-3 py-1.5">
+  <div class="relative z-20 shrink-0 border-b border-panel-border/80 bg-panel/95 px-3 py-1.5">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <!-- Left: Breadcrumb, Quick Board Switcher & View Modes -->
       <div class="flex flex-wrap items-center gap-2">
@@ -101,7 +101,8 @@
             type="button"
             data-test-id="board-patterns-toggle"
             (click)="togglePatternsMode()"
-            class="rounded-md px-2 py-1 text-[11px] font-bold transition"
+            [attr.aria-pressed]="isPatternsModeActive()"
+            class="inline-flex items-center justify-center whitespace-nowrap rounded-md px-2 py-1 text-[11px] font-bold transition"
             [class]="
               isPatternsModeActive()
                 ? 'bg-primary-container text-primary'
@@ -109,7 +110,9 @@
             "
             [title]="isPatternsModeActive() ? 'Отключить фоновые паттерны' : 'Включить фоновые паттерны'"
           >
-            {{ isPatternsModeActive() ? '✦ Паттерны: Вкл' : 'Паттерны: Выкл' }}
+            <span class="patterns-toggle-label">
+              <span>{{ isPatternsModeActive() ? '✦ Паттерны: Вкл' : 'Паттерны: Выкл' }}</span>
+            </span>
           </button>
           <button
             type="button"
@@ -152,6 +155,7 @@
       (addTaskInColumn)="createTaskColumn.set($event)"
       (taskMoved)="handleMoveTask($event)"
       (tasksReordered)="handleReorderTasks($event)"
+      (columnsReordered)="handleReorderColumns($event)"
       (todoToggled)="handleToggleTodo($event)"
       (columnAdded)="handleQuickAddColumn($event)"
       (configureColumnsRequested)="openColumnsConfig($event)"

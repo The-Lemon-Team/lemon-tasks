@@ -12,6 +12,7 @@ import { FormsModule } from '@angular/forms';
 import {
   TaskBoardColumn,
   TaskDetailView,
+  TaskKind,
   TaskLinkType,
   TaskPerformerView,
   TaskPriority,
@@ -46,6 +47,14 @@ const LINK_TYPE_OPTIONS: Array<{ value: TaskLinkType; label: string }> = [
   { value: 'BLOCKED_BY', label: 'Заблокирована' },
   { value: 'DUPLICATES', label: 'Дублирует' },
 ];
+
+const TASK_KIND_OPTIONS: TaskKind[] = ['TASK', 'STORY', 'BUG', 'EPIC', 'FLOW_TASK'];
+
+const RELATIVE_TIME_FMT = new Intl.RelativeTimeFormat('ru', { numeric: 'auto' });
+const ABSOLUTE_DATE_FMT = new Intl.DateTimeFormat('ru-RU', {
+  dateStyle: 'medium',
+  timeStyle: 'short',
+});
 
 @Component({
   selector: 'app-task-detail-modal',
@@ -102,9 +111,11 @@ export class TaskDetailModalComponent {
   readonly impulseTriggered = output<{ taskId: string; triggerType: string }>();
 
   protected readonly linkTypeOptions = LINK_TYPE_OPTIONS;
+  protected readonly taskKindOptions = TASK_KIND_OPTIONS;
   readonly editing = signal<boolean>(false);
   readonly integrationsOpen = signal<boolean>(false);
   readonly commentsPanelVisible = signal<boolean>(true);
+  readonly addingTag = signal<boolean>(false);
 
   editTitle = '';
   editDescription = '';
@@ -115,6 +126,7 @@ export class TaskDetailModalComponent {
   newTodoAssigneeId = '';
   newTodoReactive = false;
   newTodoTrigger = 'FLOW_EVENT';
+  newTag = '';
   linkType: TaskLinkType = 'RELATES_TO';
   timelineBoardId = 'board-global-day';
 
@@ -128,6 +140,8 @@ export class TaskDetailModalComponent {
         untracked(() => {
           if (this.lastSyncedTaskId !== t.id) {
             this.editing.set(false);
+            this.addingTag.set(false);
+            this.newTag = '';
             this.lastSyncedTaskId = t.id;
           }
           if (!this.editing()) {
@@ -175,6 +189,19 @@ export class TaskDetailModalComponent {
     );
   });
 
+  readonly reporterAccount = computed<TaskTrackerAccountView | null>(() => {
+    const reporterId = this.task()?.reporterAccountId;
+    if (!reporterId) return null;
+    return this.accounts().find((a) => a.id === reporterId) ?? null;
+  });
+
+  readonly canAssignToMe = computed<boolean>(() => {
+    const t = this.task();
+    const active = this.activeAccount();
+    if (!t || !active) return false;
+    return !t.performers.some((p) => p.accountId === active.id);
+  });
+
   quickMoveStatus(nextStatus: string): void {
     const t = this.task();
     if (!t || !nextStatus || nextStatus === t.status) return;
@@ -193,6 +220,97 @@ export class TaskDetailModalComponent {
       taskId: t.id,
       patch: { priority: nextPriority },
     });
+  }
+
+  quickChangeTaskKind(nextKind: TaskKind): void {
+    const t = this.task();
+    if (!t || !nextKind || nextKind === t.taskKind) return;
+    this.taskSaved.emit({
+      taskId: t.id,
+      patch: { taskKind: nextKind },
+    });
+  }
+
+  assignToMe(): void {
+    const t = this.task();
+    const active = this.activeAccount();
+    if (!t || !active || !this.canAssignToMe() || this.assigningPerformer()) return;
+    this.performerAssigned.emit({ taskId: t.id, accountId: active.id });
+  }
+
+  addTag(): void {
+    const t = this.task();
+    const normalized = this.newTag.trim().replace(/^#+/, '');
+    if (!t || !normalized) return;
+    if (!t.tags.includes(normalized)) {
+      this.taskSaved.emit({
+        taskId: t.id,
+        patch: { tags: [...t.tags, normalized] },
+      });
+    }
+    this.newTag = '';
+    this.addingTag.set(false);
+  }
+
+  removeTag(tag: string): void {
+    const t = this.task();
+    if (!t) return;
+    this.taskSaved.emit({
+      taskId: t.id,
+      patch: { tags: t.tags.filter((item) => item !== tag) },
+    });
+  }
+
+  toDateInputValue(iso: string | null): string {
+    if (!iso) return '';
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return '';
+    return iso.slice(0, 10);
+  }
+
+  quickChangeDueDate(dateStr: string): void {
+    const t = this.task();
+    if (!t || !dateStr) return;
+    const currentDate = this.toDateInputValue(t.dueDate);
+    if (dateStr === currentDate) return;
+    const parsed = new Date(`${dateStr}T12:00:00.000Z`);
+    if (Number.isNaN(parsed.getTime())) return;
+    this.taskSaved.emit({
+      taskId: t.id,
+      patch: { dueDate: parsed.toISOString() },
+    });
+  }
+
+  formatAbsoluteDate(iso: string | null): string {
+    if (!iso) return '—';
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return iso;
+    return ABSOLUTE_DATE_FMT.format(date);
+  }
+
+  formatRelativeDate(iso: string | null): string {
+    if (!iso) return '—';
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return iso;
+    const diffMs = Date.now() - date.getTime();
+    if (diffMs < 0) return ABSOLUTE_DATE_FMT.format(date);
+    const diffSec = Math.floor(diffMs / 1000);
+    if (diffSec < 60) return 'Только что';
+    const diffMin = Math.floor(diffSec / 60);
+    if (diffMin < 60) return RELATIVE_TIME_FMT.format(-diffMin, 'minute');
+    const diffHr = Math.floor(diffMin / 60);
+    if (diffHr < 24) return RELATIVE_TIME_FMT.format(-diffHr, 'hour');
+    const diffDays = Math.floor(diffHr / 24);
+    if (diffDays < 7) return RELATIVE_TIME_FMT.format(-diffDays, 'day');
+    return ABSOLUTE_DATE_FMT.format(date);
+  }
+
+  accountAvatarIcon(acc: TaskTrackerAccountView): string {
+    return resolveHeroAvatarIcon(acc.avatarIcon, acc.actorId, acc.handle);
+  }
+
+  accountAvatarImage(acc: TaskTrackerAccountView): string | null {
+    return resolveHeroImageUrl(acc.avatarImageUrl, acc.actorId, acc.handle);
   }
 
   scrollToSection(sectionId: string): void {

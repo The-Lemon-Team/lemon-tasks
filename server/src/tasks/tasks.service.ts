@@ -5,6 +5,10 @@ import {
   BoardWorkspaceView,
   buildCommentForest,
   CharacterTaskDiaryView,
+  EconomyTasksMigrationReport,
+  ExternalSpaceTaskInput,
+  normalizeTowerElement,
+  resolveBoardIdForTower,
   TaskActivityEntryView,
   TaskBoardColumn,
   TaskBoardView,
@@ -17,6 +21,7 @@ import {
   TaskPriority,
   TaskTrackerAccountView,
   TaskView,
+  TOWER_BOARD_IDS,
 } from '@lemon/tasks-sdk';
 import { DatabaseService } from '../database/database.service';
 import {
@@ -36,10 +41,13 @@ import {
   INITIAL_ACCOUNTS_SEED,
   INITIAL_BOARDS_SEED,
   INITIAL_COMMENTS_SEED,
+  INITIAL_SPACE_BOUNTIES_SEED,
   INITIAL_TASKS_SEED,
   mapHeroDtoToTaskAccount,
+  TOWER_BOARDS_SEED,
 } from './tasks.seed';
 import {
+  buildMigratedSpaceTaskDraft,
   createSeededMemoryStore,
   mapAccountRow,
   mapBoardRow,
@@ -188,6 +196,11 @@ export class TasksService implements OnModuleInit {
         );
       }
     }
+
+    await this.migrateSpaceTasks({
+      tasks: INITIAL_SPACE_BOUNTIES_SEED,
+      sourceUrl: 'seed://space-bounties',
+    });
   }
 
   /* -------------------------------------------------------------------------- */
@@ -408,29 +421,275 @@ export class TasksService implements OnModuleInit {
   /* Boards                                                                     */
   /* -------------------------------------------------------------------------- */
 
-  async listBoards(): Promise<TaskBoardView[]> {
+  async listBoards(towerElement?: string): Promise<TaskBoardView[]> {
+    const normalizedFilter = towerElement?.trim()
+      ? normalizeTowerElement(towerElement) ?? towerElement.trim().toUpperCase()
+      : null;
+
+    let boards: TaskBoardView[];
     if (!this.db.isAvailable) {
       const counts = new Map<string, number>();
       for (const t of this.mem.tasks.values()) {
         counts.set(t.boardId, (counts.get(t.boardId) ?? 0) + 1);
       }
-      return Array.from(this.mem.boards.values()).map((b) => ({
+      boards = Array.from(this.mem.boards.values()).map((b) => ({
         ...b,
         tasksCount: counts.get(b.id) ?? 0,
       }));
+    } else {
+      const [boardsRes, countsRes] = await Promise.all([
+        this.db.query(`SELECT * FROM task_boards ORDER BY created_at ASC`),
+        this.db.query<{ board_id: string; cnt: string }>(
+          `SELECT board_id, COUNT(*)::text AS cnt FROM tasks GROUP BY board_id`,
+        ),
+      ]);
+      const counts = new Map<string, number>();
+      for (const row of countsRes.rows) {
+        counts.set(row.board_id, Number(row.cnt));
+      }
+      boards = boardsRes.rows.map((r) => mapBoardRow(r, counts.get(r.id) ?? 0));
     }
 
-    const [boardsRes, countsRes] = await Promise.all([
-      this.db.query(`SELECT * FROM task_boards ORDER BY created_at ASC`),
-      this.db.query<{ board_id: string; cnt: string }>(
-        `SELECT board_id, COUNT(*)::text AS cnt FROM tasks GROUP BY board_id`,
-      ),
-    ]);
-    const counts = new Map<string, number>();
-    for (const row of countsRes.rows) {
-      counts.set(row.board_id, Number(row.cnt));
+    if (!normalizedFilter) return boards;
+    return boards.filter((b) => (b.towerElement || '').toUpperCase() === normalizedFilter);
+  }
+
+  async getBoardByTower(towerElement: string): Promise<BoardWorkspaceView> {
+    const normalized = normalizeTowerElement(towerElement) ?? towerElement.trim().toUpperCase();
+    const boards = await this.listBoards();
+    const expectedId =
+      normalized in TOWER_BOARD_IDS
+        ? TOWER_BOARD_IDS[normalized as keyof typeof TOWER_BOARD_IDS]
+        : null;
+    const board =
+      boards.find((b) => (b.towerElement || '').toUpperCase() === normalized) ??
+      (expectedId ? boards.find((b) => b.id === expectedId) : undefined);
+    if (!board) {
+      throw new NotFoundException(`Board for tower '${towerElement}' not found`);
     }
-    return boardsRes.rows.map((r) => mapBoardRow(r, counts.get(r.id) ?? 0));
+    return this.getBoardWorkspace(board.id);
+  }
+
+  private async ensureTowerBoards(): Promise<string[]> {
+    const existing = await this.listBoards();
+    const existingIds = new Set(existing.map((b) => b.id));
+    const ensured: string[] = [];
+    const now = new Date().toISOString();
+
+    for (const b of TOWER_BOARDS_SEED) {
+      if (existingIds.has(b.id)) continue;
+      if (!this.db.isAvailable) {
+        this.mem.boards.set(b.id, {
+          ...b,
+          columns: b.columns.map((c) => ({ ...c })),
+          tasksCount: 0,
+          createdAt: now,
+          updatedAt: now,
+        });
+      } else {
+        await this.db.query(
+          `INSERT INTO task_boards
+           (id, slug, title, description, key_prefix, columns, tower_element, seasons_stream_slug, seasons_feed_slug, default_flow_id, timeline_board_id)
+           VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7,$8,$9,$10,$11)
+           ON CONFLICT (id) DO NOTHING`,
+          [
+            b.id,
+            b.slug,
+            b.title,
+            b.description,
+            b.keyPrefix,
+            JSON.stringify(b.columns),
+            b.towerElement,
+            b.seasonsStreamSlug,
+            b.seasonsFeedSlug,
+            b.defaultFlowId,
+            b.timelineBoardId,
+          ],
+        );
+      }
+      ensured.push(b.id);
+    }
+
+    return ensured;
+  }
+
+  async migrateSpaceTasks(input?: {
+    economyApiUrl?: string;
+    tasks?: ExternalSpaceTaskInput[];
+    sourceUrl?: string;
+  }): Promise<EconomyTasksMigrationReport> {
+    const boardsEnsured = await this.ensureTowerBoards();
+    const resolvedBase = (
+      input?.economyApiUrl ||
+      process.env.LEMON_ECONOMY_API_URL ||
+      'http://127.0.0.1:3020/api'
+    ).replace(/\/+$/, '');
+    const sourceUrl = input?.sourceUrl || `${resolvedBase}/space/tasks`;
+
+    let sourceTasks: ExternalSpaceTaskInput[];
+    if (Array.isArray(input?.tasks)) {
+      sourceTasks = input.tasks;
+    } else {
+      const res = await fetch(`${resolvedBase}/space/tasks`, {
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!res.ok) {
+        throw new BadRequestException(
+          `Failed to fetch Lemon Economy space tasks from ${resolvedBase}/space/tasks (${res.status})`,
+        );
+      }
+      sourceTasks = (await res.json()) as ExternalSpaceTaskInput[];
+    }
+
+    const [boards, accounts, existingTasks] = await Promise.all([
+      this.listBoards(),
+      this.readAccountsFromStore(),
+      this.listTasks(),
+    ]);
+    const boardsById = new Map(boards.map((b) => [b.id, b]));
+    const accountsByActorOrId = new Map<string, TaskTrackerAccountView>();
+    for (const acc of accounts) {
+      accountsByActorOrId.set(acc.id.toLowerCase(), acc);
+      if (acc.actorId) accountsByActorOrId.set(acc.actorId.toLowerCase(), acc);
+    }
+
+    const existingIds = new Set(existingTasks.map((t) => t.id));
+    const existingBountyTags = new Set<string>();
+    const maxKeyByBoard = new Map<string, number>();
+    const countByBoard = new Map<string, number>();
+    for (const t of existingTasks) {
+      countByBoard.set(t.boardId, (countByBoard.get(t.boardId) ?? 0) + 1);
+      for (const tag of t.tags) {
+        if (tag.startsWith('bounty:')) existingBountyTags.add(tag.slice('bounty:'.length));
+      }
+      const board = boardsById.get(t.boardId);
+      const prefix = board?.keyPrefix || 'LT';
+      const match = new RegExp(`^${prefix}-(\\d+)$`, 'i').exec(t.key);
+      if (match) {
+        const n = Number(match[1]);
+        if (Number.isFinite(n) && n > (maxKeyByBoard.get(t.boardId) ?? 0)) {
+          maxKeyByBoard.set(t.boardId, n);
+        }
+      }
+    }
+
+    let tasksMigrated = 0;
+    let tasksSkipped = 0;
+    const now = new Date().toISOString();
+
+    for (const rawTask of sourceTasks) {
+      const cleanId = String(rawTask?.id || '').trim();
+      if (!cleanId || !rawTask?.title) continue;
+      if (existingIds.has(cleanId) || existingBountyTags.has(cleanId)) {
+        tasksSkipped += 1;
+        continue;
+      }
+
+      const targetBoardId = resolveBoardIdForTower(rawTask.towerElement);
+      const nextKeyNum = (maxKeyByBoard.get(targetBoardId) ?? 0) + 1;
+      maxKeyByBoard.set(targetBoardId, nextKeyNum);
+      const position = countByBoard.get(targetBoardId) ?? 0;
+      countByBoard.set(targetBoardId, position + 1);
+
+      const draft = buildMigratedSpaceTaskDraft(
+        rawTask,
+        boardsById,
+        accountsByActorOrId,
+        nextKeyNum,
+      );
+
+      if (!this.db.isAvailable) {
+        this.mem.tasks.set(draft.id, {
+          id: draft.id,
+          boardId: draft.boardId,
+          key: draft.key,
+          title: draft.title,
+          description: draft.description,
+          status: draft.status,
+          priority: draft.priority,
+          taskKind: draft.taskKind,
+          reporterAccountId: draft.reporterAccountId,
+          todoItems: draft.todoItems,
+          tags: draft.tags,
+          mediaAttachments: [],
+          lemonCoreFlowId: null,
+          lemonCoreFlowType: null,
+          lemonCoreFlowStatus: null,
+          seasonsNoteId: null,
+          seasonsFeedSlug: draft.seasonsFeedSlug,
+          timelineBoardId: draft.timelineBoardId,
+          timelineNoteId: null,
+          towerElement: draft.towerElement,
+          dueDate: null,
+          position,
+          createdAt: now,
+          updatedAt: now,
+          completedAt: draft.status === 'DONE' ? now : null,
+        });
+        this.mem.performers.set(
+          draft.id,
+          draft.performers.map((p) => ({
+            accountId: p.accountId,
+            role: p.role,
+            assignedAt: now,
+          })),
+        );
+      } else {
+        await this.db.withTransaction(async (client) => {
+          await client.query(
+            `INSERT INTO tasks
+             (id, board_id, task_key, title, description, status, priority, task_kind, reporter_account_id, todo_items, tags, seasons_feed_slug, timeline_board_id, tower_element, position, completed_at)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11::jsonb,$12,$13,$14,$15,$16)
+             ON CONFLICT (id) DO NOTHING`,
+            [
+              draft.id,
+              draft.boardId,
+              draft.key,
+              draft.title,
+              draft.description,
+              draft.status,
+              draft.priority,
+              draft.taskKind,
+              draft.reporterAccountId,
+              JSON.stringify(draft.todoItems),
+              JSON.stringify(draft.tags),
+              draft.seasonsFeedSlug,
+              draft.timelineBoardId,
+              draft.towerElement,
+              position,
+              draft.status === 'DONE' ? now : null,
+            ],
+          );
+          for (const p of draft.performers) {
+            await client.query(
+              `INSERT INTO task_performers (task_id, account_id, role) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING`,
+              [draft.id, p.accountId, p.role],
+            );
+          }
+        });
+      }
+
+      existingIds.add(draft.id);
+      existingBountyTags.add(cleanId);
+      tasksMigrated += 1;
+    }
+
+    if (tasksMigrated > 0 && sourceUrl !== 'seed://space-bounties') {
+      this.bus.emit('tasks', 'economy_tasks_migrated', {
+        tasksMigrated,
+        tasksSkipped,
+        boardsEnsured,
+      });
+    }
+
+    return {
+      sourceUrl,
+      boardsEnsured,
+      tasksScanned: sourceTasks.length,
+      tasksMigrated,
+      tasksSkipped,
+      boardMapping: { ...TOWER_BOARD_IDS },
+    };
   }
 
   async getBoardWorkspace(boardIdOrSlug: string): Promise<BoardWorkspaceView> {
@@ -463,6 +722,10 @@ export class TasksService implements OnModuleInit {
     const seasonsFeedSlug = dto.seasonsFeedSlug?.trim() || `tasks-board-${slug}`;
     const now = new Date().toISOString();
 
+    const normalizedTower = dto.towerElement?.trim()
+      ? normalizeTowerElement(dto.towerElement) ?? dto.towerElement.trim().toUpperCase()
+      : null;
+
     let created: TaskBoardView;
     if (!this.db.isAvailable) {
       if (this.mem.boards.has(id)) {
@@ -475,7 +738,7 @@ export class TasksService implements OnModuleInit {
         description: dto.description?.trim() || null,
         keyPrefix,
         columns,
-        towerElement: dto.towerElement?.trim().toUpperCase() || null,
+        towerElement: normalizedTower,
         seasonsStreamSlug,
         seasonsFeedSlug,
         defaultFlowId: dto.defaultFlowId?.trim() || null,
@@ -498,7 +761,7 @@ export class TasksService implements OnModuleInit {
           dto.description?.trim() || null,
           keyPrefix,
           JSON.stringify(columns),
-          dto.towerElement?.trim().toUpperCase() || null,
+          normalizedTower,
           seasonsStreamSlug,
           seasonsFeedSlug,
           dto.defaultFlowId?.trim() || null,
@@ -749,10 +1012,13 @@ export class TasksService implements OnModuleInit {
     });
 
     const search = filter?.search?.trim().toLowerCase();
+    const towerFilter = filter?.towerElement?.trim()
+      ? normalizeTowerElement(filter.towerElement) ?? filter.towerElement.trim().toUpperCase()
+      : null;
     return hydrated.filter((t) => {
       if (filter?.boardId && t.boardId !== filter.boardId) return false;
       if (filter?.status && t.status !== filter.status) return false;
-      if (filter?.towerElement && t.towerElement !== filter.towerElement) return false;
+      if (towerFilter && (t.towerElement || '').toUpperCase() !== towerFilter) return false;
       if (
         filter?.performerActorId &&
         !t.performers.some(

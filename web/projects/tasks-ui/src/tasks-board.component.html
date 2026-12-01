@@ -3,24 +3,77 @@
     <lemon-board-background-layer [config]="bg" />
   }
 
+  <p role="status" class="sr-only">{{ liveAnnouncement() }}</p>
+
   <section
-    [lemonDndBoardScroll]="dnd"
+    [lemonDndBoardScroll]="[dnd, columnDnd]"
+    [lemonDndContainer]="columnsContainerId"
+    [lemonDndContainerController]="columnDnd"
     class="relative z-10 flex min-h-0 flex-1 items-start gap-3 overflow-x-auto px-3 py-3 lemon-scrollbar"
   >
-    @for (col of columnsSorted(); track col.id) {
+    @for (col of displayColumns(); track col.id; let colIdx = $index) {
       @let colTasks = tasksInColumn(col.id);
       @let isOverForeign = dnd.activeId() !== null && dnd.overContainerId() === col.id && dnd.originContainerId() !== col.id;
       @let isCrossOpen = dnd.isCrossSlotOpen(col.id);
+      @let colShiftX = getColumnShiftX(col.id, colIdx);
+      @let isDraggingCol = columnDnd.activeId() === col.id;
+      @let isSettlingCol = columnDnd.settlingId() === col.id;
+      @let isKeyboardGrabbed = keyboardGrabbedColumnId() === col.id;
 
       <div
-        class="lemon-board-column flex max-h-full w-[272px] shrink-0 flex-col rounded-xl border p-2 shadow-panel transition-colors duration-150"
-        [class]="
-          (hasActiveBackground() ? 'bg-panel/95 ' : 'bg-panel ') +
-          (isOverForeign ? 'border-primary ring-2 ring-primary/80' : 'border-panel-border')
+        [lemonDndItem]="col.id"
+        [lemonDndItemController]="columnDnd"
+        [lemonDndItemData]="col"
+        [attr.data-column-id]="col.id"
+        [attr.data-column-keyboard-grabbed]="isKeyboardGrabbed ? 'true' : null"
+        [style.transform]="colShiftX !== 0 ? 'translate3d(' + colShiftX + 'px, 0, 0)' : null"
+        [style.will-change]="columnDnd.activeId() !== null ? 'transform' : null"
+        [style.transition]="
+          columnDnd.suppressDropTransition()
+            ? 'none'
+            : 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 150ms ease, background-color 150ms ease'
         "
+        class="lemon-board-column group/col flex max-h-full w-[272px] shrink-0 flex-col rounded-xl border p-2 scroll-m-3 motion-reduce:transition-none"
+        [class]="
+          isDraggingCol
+            ? 'border-primary/35 bg-tile-muted/85 dark:bg-white/10 shadow-none'
+            : isKeyboardGrabbed
+              ? (hasActiveBackground() ? 'bg-panel/95 ' : 'bg-panel ') + 'border-primary ring-2 ring-primary/80 shadow-xl scale-[1.01] z-10'
+              : (hasActiveBackground() ? 'bg-panel/95 ' : 'bg-panel ') +
+                (isOverForeign ? 'border-primary ring-2 ring-primary/80 shadow-panel' : 'border-panel-border shadow-panel')
+        "
+        [class.opacity-0]="isSettlingCol"
       >
-        <header class="mb-1.5 flex items-center justify-between gap-2 px-1 pb-1 pt-0.5">
+        <header
+          data-column-dnd-handle
+          data-test-id="board-column-drag-handle"
+          [class.invisible]="isDraggingCol"
+          [class.pointer-events-none]="isDraggingCol"
+          class="mb-1.5 flex cursor-grab items-center justify-between gap-1.5 rounded-lg px-1 pb-1 pt-0.5 active:cursor-grabbing"
+        >
           <div class="flex min-w-0 items-center gap-1.5">
+            <button
+              type="button"
+              data-column-dnd-handle
+              data-test-id="board-column-drag-grip"
+              [attr.aria-label]="'Переместить список ' + col.title + ' (позиция ' + (colIdx + 1) + ' из ' + displayColumns().length + ')'"
+              [attr.aria-pressed]="isKeyboardGrabbed"
+              (keydown)="onColumnHandleKeydown($event, col)"
+              (blur)="onColumnHandleBlur(col.id)"
+              (focusin)="onColumnHandleFocusIn($event, col.id)"
+              title="Перетащить список (или Space / Enter + ← →)"
+              class="inline-flex h-5 w-4 shrink-0 cursor-grab items-center justify-center rounded text-text-muted/60 transition hover:bg-control-hover hover:text-text-main focus-visible:bg-control-hover focus-visible:text-text-main focus-visible:outline-none active:cursor-grabbing"
+              [class]="isKeyboardGrabbed ? 'bg-primary-container text-primary opacity-100' : 'opacity-65 group-hover/col:opacity-100 focus-visible:opacity-100'"
+            >
+              <svg class="pointer-events-none h-3 w-3" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                <circle cx="5.5" cy="3.5" r="1.2" />
+                <circle cx="10.5" cy="3.5" r="1.2" />
+                <circle cx="5.5" cy="8" r="1.2" />
+                <circle cx="10.5" cy="8" r="1.2" />
+                <circle cx="5.5" cy="12.5" r="1.2" />
+                <circle cx="10.5" cy="12.5" r="1.2" />
+              </svg>
+            </button>
             <span class="h-2 w-2 shrink-0 rounded-full" [class]="columnDotClass(col.color)"></span>
             <h3 class="truncate text-xs font-bold text-text-main">{{ col.title }}</h3>
             <span class="shrink-0 font-mono text-[11px] font-medium text-text-muted">
@@ -49,9 +102,20 @@
           </div>
         </header>
 
+        @if (isKeyboardGrabbed) {
+          <div
+            aria-hidden="true"
+            class="mb-1.5 rounded-md border border-primary/30 bg-primary-container/60 px-2 py-1 text-center text-[10px] font-medium text-primary"
+          >
+            ← → переместить · Space фиксация · Esc отмена
+          </div>
+        }
+
         <div
           [lemonDndContainer]="col.id"
           [lemonDndContainerController]="dnd"
+          [class.invisible]="isDraggingCol"
+          [class.pointer-events-none]="isDraggingCol || columnDnd.activeId() !== null"
           class="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-0.5 py-0.5 lemon-scrollbar lemon-column-scroll"
         >
           <div class="relative pb-px">
@@ -142,7 +206,11 @@
           </div>
         </div>
 
-        <footer class="mt-1.5 pt-0.5">
+        <footer
+          [class.invisible]="isDraggingCol"
+          [class.pointer-events-none]="isDraggingCol"
+          class="mt-1.5 pt-0.5"
+        >
           <button
             type="button"
             (click)="addTaskInColumn.emit(col.id)"
@@ -228,7 +296,7 @@
   </section>
 </div>
 
-<!-- GPU-composited DragOverlay (1:1 scale, zero Angular CD on pointermove) -->
+<!-- GPU-composited Card DragOverlay (1:1 scale, zero Angular CD on pointermove) -->
 @if (dnd.activeItem(); as activeTask) {
   <div
     [lemonDndOverlay]="dnd"
@@ -241,5 +309,71 @@
       [isOverlay]="true"
       [selected]="selectedTaskId() === activeTask.id"
     />
+  </div>
+}
+
+<!-- GPU-composited Trello Column DragOverlay (1:1 scale, tilted pickup, zero Angular CD on pointermove) -->
+@if (columnDnd.activeItem(); as activeCol) {
+  @let overlayTasks = tasksInColumn(activeCol.id);
+  <div
+    [lemonDndOverlay]="columnDnd"
+    [style.width.px]="columnDnd.activeWidth()"
+    [style.height.px]="columnDnd.activeHeight()"
+    data-test-id="board-column-drag-overlay"
+    class="pointer-events-none fixed left-0 top-0 z-[100] select-none will-change-transform animate-dnd-lift"
+  >
+    <div
+      class="flex h-full w-full flex-col rounded-xl border border-primary/65 p-2 shadow-2xl ring-2 ring-primary/25 cursor-grabbing"
+      [class]="hasActiveBackground() ? 'bg-panel/95' : 'bg-panel'"
+    >
+      <header class="mb-1.5 flex items-center justify-between gap-1.5 px-1 pb-1 pt-0.5">
+        <div class="flex min-w-0 items-center gap-1.5">
+          <span class="inline-flex h-5 w-4 shrink-0 items-center justify-center text-primary">
+            <svg class="h-3 w-3" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+              <circle cx="5.5" cy="3.5" r="1.2" />
+              <circle cx="10.5" cy="3.5" r="1.2" />
+              <circle cx="5.5" cy="8" r="1.2" />
+              <circle cx="10.5" cy="8" r="1.2" />
+              <circle cx="5.5" cy="12.5" r="1.2" />
+              <circle cx="10.5" cy="12.5" r="1.2" />
+            </svg>
+          </span>
+          <span class="h-2 w-2 shrink-0 rounded-full" [class]="columnDotClass(activeCol.color)"></span>
+          <h3 class="truncate text-xs font-bold text-text-main">{{ activeCol.title }}</h3>
+          <span class="shrink-0 font-mono text-[11px] font-medium text-text-muted">
+            {{ overlayTasks.length }}
+          </span>
+        </div>
+        <div class="flex shrink-0 items-center gap-0.5 text-text-muted">
+          <span class="inline-flex h-6 w-6 items-center justify-center text-[11px]">⚙</span>
+          <span class="inline-flex h-6 w-6 items-center justify-center text-xs font-bold">+</span>
+        </div>
+      </header>
+
+      <div class="flex min-h-0 flex-1 flex-col overflow-hidden px-0.5 py-0.5">
+        @if (overlayTasks.length > 0) {
+          <div class="flex flex-col gap-2">
+            @for (t of overlayTasks; track t.id) {
+              <lemon-task-card
+                [task]="t"
+                [accounts]="accounts()"
+                [selected]="selectedTaskId() === t.id"
+                [showDragHandle]="false"
+              />
+            }
+          </div>
+        } @else {
+          <div class="flex min-h-[72px] items-center justify-center rounded-lg border border-dashed border-tile-border bg-tile-muted/40 p-3 text-[11px] text-text-muted">
+            Колонка пуста
+          </div>
+        }
+      </div>
+
+      <footer class="mt-1.5 pt-0.5">
+        <div class="w-full rounded-lg px-2 py-1 text-left text-xs font-medium text-text-secondary">
+          + Добавить карточку
+        </div>
+      </footer>
+    </div>
   </div>
 }

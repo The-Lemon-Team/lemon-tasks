@@ -180,11 +180,17 @@ describe('Board Background Patterns Mode', () => {
     expect(pickerBtn).toBeTruthy();
     expect(rootEl.querySelector('[data-board-pattern="COZY_VALLEY"]')).toBeTruthy();
 
+    const initialRect = toggleBtn.getBoundingClientRect();
+
     // Toggle patterns mode off
     toggleBtn.click();
     fixture.detectChanges();
     expect(rootEl.querySelector('[data-test-id="board-background-landscape"]')).toBeNull();
     expect(toggleBtn.textContent).toContain('Паттерны: Выкл');
+
+    const offRect = toggleBtn.getBoundingClientRect();
+    expect(offRect.width).toBeCloseTo(initialRect.width, 1);
+    expect(offRect.height).toBeCloseTo(initialRect.height, 1);
 
     // Open picker modal and switch to City Skyline (URBAN_MINIMAL)
     pickerBtn.click();

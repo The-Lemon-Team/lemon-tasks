@@ -1,6 +1,8 @@
 import {
   BoardWorkspaceView,
   CharacterTaskDiaryView,
+  EconomyTasksMigrationReport,
+  ExternalSpaceTaskInput,
   TaskBoardView,
   TaskCommentView,
   TaskDetailView,
@@ -34,8 +36,23 @@ export class LemonTasksClient {
     return data as T;
   }
 
-  listBoards(): Promise<TaskBoardView[]> {
-    return this.request('/boards');
+  listBoards(towerElement?: string): Promise<TaskBoardView[]> {
+    const qs = towerElement ? `?towerElement=${encodeURIComponent(towerElement)}` : '';
+    return this.request(`/boards${qs}`);
+  }
+
+  getBoardByTower(towerElement: string): Promise<BoardWorkspaceView> {
+    return this.request(`/boards/by-tower/${encodeURIComponent(towerElement)}`);
+  }
+
+  migrateFromEconomy(body?: {
+    economyApiUrl?: string;
+    tasks?: ExternalSpaceTaskInput[];
+  }): Promise<EconomyTasksMigrationReport> {
+    return this.request('/boards/migrate/economy', {
+      method: 'POST',
+      body: JSON.stringify(body ?? {}),
+    });
   }
 
   getBoardWorkspace(boardIdOrSlug: string): Promise<BoardWorkspaceView> {

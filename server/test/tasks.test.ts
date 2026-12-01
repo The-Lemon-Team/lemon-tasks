@@ -228,3 +228,86 @@ test('Updating board tasklists supports adding, configuring, reordering, and saf
   const migrated = ws.tasks.find((t) => t.id === qaTask.id)!;
   assert.equal(migrated.status, 'TODO');
 });
+
+test('Tower boards are seeded for GENESIS, FIRE, WATER, AIR (WIND), EARTH and SpaceTask migration is idempotent', async () => {
+  const { tasks, mcp } = createFixture();
+
+  const allBoards = await tasks.listBoards();
+  for (const expectedId of [
+    'board-tower-genesis',
+    'board-tower-fire',
+    'board-tower-water',
+    'board-tower-air',
+    'board-tower-earth',
+  ]) {
+    assert.ok(allBoards.some((b) => b.id === expectedId), `Missing board ${expectedId}`);
+  }
+
+  const windWs = await tasks.getBoardByTower('WIND');
+  assert.equal(windWs.board.id, 'board-tower-air');
+  assert.equal(windWs.board.towerElement, 'AIR');
+  assert.ok(windWs.tasks.some((t) => t.id === 'bounty-2-lemon-actions-bus'));
+
+  const genesisWs = await tasks.getBoardByTower('GENESIS');
+  assert.equal(genesisWs.board.id, 'board-tower-genesis');
+  assert.ok(genesisWs.tasks.some((t) => t.id === 'bounty-1-lemon-space-app'));
+
+  const report1 = await tasks.migrateSpaceTasks({
+    tasks: [
+      {
+        id: 'bounty-1-lemon-space-app',
+        title: 'Duplicate bounty should skip',
+        towerElement: 'GENESIS',
+      },
+      {
+        id: 'bounty-99-water-stream',
+        title: 'Build Reactive Water Relay',
+        towerElement: 'WATER',
+        rewardAmount: 350,
+        currency: 'AP',
+        status: 'UNDER_REVIEW',
+        assigneeActorId: 'actor-berkhoven',
+        steps: [
+          { stepId: 's1', title: 'Wire Water bus', status: 'DONE', assigneeActorId: 'actor-berkhoven' },
+          { stepId: 's2', title: 'Verify with Poseidon', status: 'PENDING', assigneeActorId: 'actor-poseidon' },
+        ],
+      },
+      {
+        id: 'bounty-100-earth-clay',
+        title: 'Design Earth Clay Showcase',
+        towerElement: 'EARTH',
+        rewardAmount: 250,
+        currency: 'CLAY',
+        status: 'OPEN',
+        assigneeActorId: 'actor-alisa',
+      },
+    ],
+  });
+
+  assert.equal(report1.tasksScanned, 3);
+  assert.equal(report1.tasksMigrated, 2);
+  assert.equal(report1.tasksSkipped, 1);
+
+  const waterWs = await tasks.getBoardByTower('WATER');
+  const waterTask = waterWs.tasks.find((t) => t.id === 'bounty-99-water-stream')!;
+  assert.ok(waterTask);
+  assert.equal(waterTask.status, 'IN_REVIEW');
+  assert.equal(waterTask.key, 'WTR-1');
+  assert.equal(waterTask.todoItems.length, 2);
+  assert.equal(waterTask.todoItems[0].completed, true);
+
+  const earthWs = (await mcp.executeTool('tasks_get_tower_board', { towerElement: 'EARTH' })) as any;
+  assert.ok(earthWs.tasks.some((t: any) => t.id === 'bounty-100-earth-clay'));
+
+  const report2 = await tasks.migrateSpaceTasks({
+    tasks: [
+      {
+        id: 'bounty-99-water-stream',
+        title: 'Build Reactive Water Relay',
+        towerElement: 'WATER',
+      },
+    ],
+  });
+  assert.equal(report2.tasksMigrated, 0);
+  assert.equal(report2.tasksSkipped, 1);
+});

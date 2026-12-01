@@ -119,17 +119,17 @@
                 placeholder="Герой"
                 (valueChange)="newTodoAssigneeId = $event || ''"
               />
-              <label class="flex items-center gap-1 text-[11px] text-text-secondary">
-                <input type="checkbox" [(ngModel)]="newTodoReactive" /> ⚡
+              <label class="flex cursor-pointer select-none items-center gap-1 text-[11px] text-text-secondary">
+                <input type="checkbox" [(ngModel)]="newTodoReactive" class="cursor-pointer accent-primary" /> ⚡
               </label>
               @if (newTodoReactive) {
-                <select [(ngModel)]="newTodoTrigger" class="rounded-lg border border-control-border bg-control px-1.5 py-1 text-[10px] text-text-main">
+                <select [(ngModel)]="newTodoTrigger" class="cursor-pointer rounded-lg border border-control-border bg-control px-1.5 py-1 text-[10px] text-text-main">
                   <option value="FLOW_EVENT">FLOW_EVENT</option>
                   <option value="SERVICE_REGISTERED">SERVICE_REGISTERED</option>
                   <option value="HEALTHCHECK_PING">HEALTHCHECK_PING</option>
                 </select>
               }
-              <button type="button" (click)="addTodo()" [disabled]="!newTodoTitle.trim()" class="rounded-lg border border-control-border bg-control px-2.5 py-1 font-semibold text-primary hover:bg-control-hover disabled:opacity-40">
+              <button type="button" (click)="addTodo()" [disabled]="!newTodoTitle.trim()" class="rounded-lg border border-control-border bg-control px-2.5 py-1 font-semibold text-primary enabled:hover:bg-control-hover disabled:opacity-40">
                 + Пункт
               </button>
             </div>

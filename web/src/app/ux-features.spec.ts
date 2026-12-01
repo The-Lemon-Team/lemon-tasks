@@ -530,6 +530,8 @@ describe('Lemon Tasks UX Improvements (DnD cursor, Popups, Routed Modal, Tasklis
 
     const modal = rootEl.querySelector('[data-test-id="create-board-modal"]') as HTMLDialogElement;
     expect(modal).toBeTruthy();
+    expect(getComputedStyle(modal).maxWidth).toBe('420px');
+    expect(modal.getBoundingClientRect().width).toBeLessThanOrEqual(420);
 
     // Quick swatch updates live mini preview
     const cyberSwatch = modal.querySelector(
@@ -660,6 +662,139 @@ describe('Lemon Tasks UX Improvements (DnD cursor, Popups, Routed Modal, Tasklis
     filterBtn.click();
     fixture.detectChanges();
     expect(rootEl.querySelectorAll('lemon-task-card').length).toBe(1);
+
+    fixture.destroy();
+  });
+
+  it('optimistically reorders board columns via keyboard DnD and persists via PATCH /api/boards/:id', async () => {
+    const fixture = TestBed.createComponent(AppComponent);
+    await router.navigateByUrl('/boards/lemon-stack');
+    fixture.detectChanges();
+
+    flushMatch('/api/boards', [MOCK_BOARD]);
+    flushMatch('/api/accounts', MOCK_ACCOUNTS);
+    await fixture.whenStable();
+    flushMatch('/api/boards/lemon-stack', {
+      board: MOCK_BOARD,
+      tasks: [MOCK_TASK_1, MOCK_TASK_2],
+      accounts: MOCK_ACCOUNTS,
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const rootEl = fixture.nativeElement as HTMLElement;
+    const grip = rootEl.querySelector('[data-column-id="TODO"] [data-test-id="board-column-drag-grip"]') as HTMLButtonElement;
+    expect(grip).toBeTruthy();
+
+    grip.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+    fixture.detectChanges();
+    grip.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    fixture.detectChanges();
+    grip.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+    fixture.detectChanges();
+
+    const colsAfterCommit = Array.from(rootEl.querySelectorAll('.lemon-board-column')).map((el) =>
+      el.getAttribute('data-column-id'),
+    );
+    expect(colsAfterCommit).toEqual(['DONE', 'TODO']);
+
+    const patchReq = httpMock.expectOne('/api/boards/board-lemon-stack');
+    expect(patchReq.request.method).toBe('PATCH');
+    expect(patchReq.request.body.columns.map((c: any) => c.id)).toEqual(['DONE', 'TODO']);
+    expect(patchReq.request.body.columns.map((c: any) => c.order)).toEqual([0, 1]);
+    patchReq.flush({
+      ...MOCK_BOARD,
+      columns: patchReq.request.body.columns,
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    fixture.destroy();
+  });
+
+  it('moves status, key, priority, and taskKind from header to Jira-style collapsible sections beneath comments', async () => {
+    const fixture = TestBed.createComponent(AppComponent);
+    await router.navigateByUrl('/tasks/LT-1');
+    fixture.detectChanges();
+
+    flushMatch('/api/tasks/LT-1', MOCK_TASK_1_DETAIL);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    flushMatch('/api/boards', [MOCK_BOARD]);
+    flushMatch('/api/accounts', MOCK_ACCOUNTS);
+    await fixture.whenStable();
+    flushMatch('/api/boards/board-lemon-stack', {
+      board: MOCK_BOARD,
+      tasks: [MOCK_TASK_1, MOCK_TASK_2],
+      accounts: MOCK_ACCOUNTS,
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const modal = (fixture.nativeElement as HTMLElement).querySelector(
+      '[data-test-id="task-detail-modal"]',
+    ) as HTMLDialogElement;
+    expect(modal).toBeTruthy();
+
+    // Header no longer contains status/key/priority/kind controls
+    const header = modal.querySelector('[data-test-id="task-modal-header"]') as HTMLElement;
+    expect(header).toBeTruthy();
+    expect(header.querySelector('[data-test-id="task-modal-status-select"]')).toBeNull();
+    expect(header.querySelector('[data-test-id="task-modal-priority-select"]')).toBeNull();
+    expect(header.querySelector('[data-test-id="task-modal-kind-select"]')).toBeNull();
+    expect(header.querySelector('[data-test-id="task-modal-key"]')).toBeNull();
+
+    // Right aside has comments above the Jira sidebar sections
+    const aside = modal.querySelector('aside') as HTMLElement;
+    const commentsEl = aside.querySelector('lemon-task-comments') as HTMLElement;
+    const jiraSidebar = aside.querySelector('[data-test-id="task-jira-sidebar"]') as HTMLElement;
+    expect(aside).toBeTruthy();
+    expect(commentsEl).toBeTruthy();
+    expect(jiraSidebar).toBeTruthy();
+    expect(
+      commentsEl.compareDocumentPosition(jiraSidebar) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    // Collapsible <details open> sections for Details, People, and Dates (without headings inside <summary>)
+    const detailsSection = jiraSidebar.querySelector('[data-test-id="task-section-details"]') as HTMLDetailsElement;
+    const peopleSection = jiraSidebar.querySelector('[data-test-id="task-section-people"]') as HTMLDetailsElement;
+    const datesSection = jiraSidebar.querySelector('[data-test-id="task-section-dates"]') as HTMLDetailsElement;
+    expect(detailsSection.open).toBeTrue();
+    expect(peopleSection.open).toBeTrue();
+    expect(datesSection.open).toBeTrue();
+    for (const sec of [detailsSection, peopleSection, datesSection]) {
+      const summary = sec.querySelector('summary') as HTMLElement;
+      expect(summary.querySelector('h1,h2,h3,h4,h5,h6')).toBeNull();
+    }
+
+    // Details displays key, status, priority, kind, and tags
+    expect(detailsSection.querySelector('[data-test-id="task-modal-key"]')?.textContent).toContain('LT-1');
+    expect(detailsSection.textContent).toContain('#ux');
+    const kindSelect = detailsSection.querySelector('[data-test-id="task-modal-kind-select"]') as HTMLSelectElement;
+    expect(kindSelect.value).toBe('TASK');
+    kindSelect.value = 'EPIC';
+    kindSelect.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    const patchReq = httpMock.expectOne('/api/tasks/task-lt-1');
+    expect(patchReq.request.method).toBe('PATCH');
+    expect(patchReq.request.body.taskKind).toBe('EPIC');
+    patchReq.flush({ ...MOCK_TASK_1_DETAIL, taskKind: 'EPIC' });
+    await fixture.whenStable();
+    flushMatch('/api/boards/board-lemon-stack', {
+      board: MOCK_BOARD,
+      tasks: [{ ...MOCK_TASK_1, taskKind: 'EPIC' }, MOCK_TASK_2],
+      accounts: MOCK_ACCOUNTS,
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    // People displays performers and reporter; Dates displays <time> elements
+    expect(peopleSection.textContent).toContain('Алексей (в халате)');
+    expect(datesSection.querySelectorAll('time').length).toBeGreaterThanOrEqual(2);
 
     fixture.destroy();
   });

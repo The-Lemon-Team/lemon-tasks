@@ -7,8 +7,35 @@ import { TasksService } from '../tasks/tasks.service';
 export const TASKS_MCP_TOOLS = [
   {
     name: 'tasks_list_boards',
-    description: 'List all Task Tracker boards (Trello/Jira-style boards).',
-    inputSchema: { type: 'object', properties: {} },
+    description: 'List all Task Tracker boards (Trello/Jira-style boards), optionally filtered by towerElement.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        towerElement: { type: 'string' },
+      },
+    },
+  },
+  {
+    name: 'tasks_get_tower_board',
+    description: 'Get the full board workspace attached to a Tower (GENESIS, FIRE, WATER, AIR/WIND, EARTH).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        towerElement: { type: 'string' },
+      },
+      required: ['towerElement'],
+    },
+  },
+  {
+    name: 'tasks_migrate_from_economy',
+    description: 'Idempotently migrate SpaceTask bounties from Lemon Economy into the 5 Tower/Issuer boards.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        economyApiUrl: { type: 'string' },
+        tasks: { type: 'array', items: { type: 'object' } },
+      },
+    },
   },
   {
     name: 'tasks_create_board',
@@ -281,7 +308,14 @@ export class TasksMcpExecutor {
   async executeTool(name: string, args: Record<string, any>): Promise<unknown> {
     switch (name) {
       case 'tasks_list_boards':
-        return this.tasks.listBoards();
+        return this.tasks.listBoards(args.towerElement);
+      case 'tasks_get_tower_board':
+        return this.tasks.getBoardByTower(String(args.towerElement));
+      case 'tasks_migrate_from_economy':
+        return this.tasks.migrateSpaceTasks({
+          economyApiUrl: args.economyApiUrl,
+          tasks: args.tasks,
+        });
       case 'tasks_create_board':
         return this.tasks.createBoard(args as any);
       case 'tasks_list_tasks':

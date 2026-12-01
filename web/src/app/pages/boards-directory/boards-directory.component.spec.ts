@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { TaskBoardView, TaskTrackerAccountView } from '@lemon/tasks-sdk';
+import { TasksApiService } from '../../services/tasks-api.service';
 import { BoardsDirectoryComponent } from './boards-directory.component';
 
 function buildAccounts(count: number): TaskTrackerAccountView[] {
@@ -120,5 +121,92 @@ describe('BoardsDirectoryComponent (Members Popover)', () => {
     expect(document.activeElement).toBe(triggerBtn);
 
     fixture.destroy();
+  });
+
+  it('shows board card and workspace skeletons while loading boards and replaces them once loaded', async () => {
+    const fixture = TestBed.createComponent(BoardsDirectoryComponent);
+    fixture.detectChanges();
+
+    const hostEl = fixture.nativeElement as HTMLElement;
+    const directoryRoot = hostEl.firstElementChild as HTMLElement;
+
+    expect(directoryRoot.getAttribute('aria-busy')).toBe('true');
+    const progressEl = hostEl.querySelector('progress[aria-label="Загрузка досок"]') as HTMLProgressElement;
+    expect(progressEl).toBeTruthy();
+    expect(progressEl.hasAttribute('value')).toBeFalse();
+
+    const skeletonCards = hostEl.querySelectorAll('[data-test-id="board-card-skeleton"]');
+    expect(skeletonCards.length).toBe(7);
+    expect(hostEl.querySelector('[data-test-id="boards-count-skeleton"]')).toBeTruthy();
+    expect(hostEl.querySelector('[data-test-id="workspace-skeleton"]')).toBeTruthy();
+    expect(hostEl.querySelectorAll('app-board-cover-card').length).toBe(0);
+    expect(hostEl.textContent).not.toContain('Всего досок: 0');
+    expect(hostEl.textContent).not.toContain('Lemon Stack: рабочее пространство');
+
+    for (const req of httpMock.match('/api/boards')) {
+      req.flush([buildBoard('core-1', null), buildBoard('tower-1', 'FIRE')]);
+    }
+    for (const req of httpMock.match('/api/accounts')) {
+      req.flush(buildAccounts(2));
+    }
+
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(directoryRoot.getAttribute('aria-busy')).toBeNull();
+    expect(hostEl.querySelector('progress')).toBeNull();
+    expect(hostEl.querySelectorAll('[data-test-id="board-card-skeleton"]').length).toBe(0);
+    expect(hostEl.querySelector('[data-test-id="workspace-skeleton"]')).toBeNull();
+    expect(hostEl.querySelectorAll('app-board-cover-card').length).toBeGreaterThan(0);
+    expect(hostEl.textContent).toContain('Всего досок: 2');
+
+    const recentSection = hostEl.querySelector('[data-test-id="recent-boards-section"]') as HTMLElement;
+    const workspacesSection = hostEl.querySelector('[data-test-id="workspaces-section"]') as HTMLElement;
+    expect(recentSection.className).toContain('lemon-glass-section');
+    expect(recentSection.className).toContain('rounded-2xl');
+    expect(workspacesSection.className).toContain('lemon-glass-section');
+    expect(workspacesSection.className).toContain('rounded-2xl');
+    expect(getComputedStyle(recentSection).backdropFilter).toContain('blur(');
+
+    fixture.destroy();
+  });
+
+  it('hides skeletons if loading fails and avoids flashing skeletons when boards are already cached', async () => {
+    const fixture = TestBed.createComponent(BoardsDirectoryComponent);
+    fixture.detectChanges();
+
+    for (const req of httpMock.match('/api/boards')) {
+      req.flush('Server Error', { status: 500, statusText: 'Server Error' });
+    }
+    for (const req of httpMock.match('/api/accounts')) {
+      req.flush([]);
+    }
+
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const hostEl = fixture.nativeElement as HTMLElement;
+    expect(hostEl.querySelectorAll('[data-test-id="board-card-skeleton"]').length).toBe(0);
+    expect(hostEl.firstElementChild?.getAttribute('aria-busy')).toBeNull();
+    fixture.destroy();
+
+    const api = TestBed.inject(TasksApiService);
+    api.boards.set([buildBoard('cached-1', null)]);
+
+    const cachedFixture = TestBed.createComponent(BoardsDirectoryComponent);
+    cachedFixture.detectChanges();
+
+    const cachedHost = cachedFixture.nativeElement as HTMLElement;
+    expect(cachedHost.querySelectorAll('[data-test-id="board-card-skeleton"]').length).toBe(0);
+    expect(cachedHost.querySelectorAll('app-board-cover-card').length).toBeGreaterThan(0);
+
+    for (const req of httpMock.match('/api/boards')) {
+      req.flush([buildBoard('cached-1', null)]);
+    }
+    for (const req of httpMock.match('/api/accounts')) {
+      req.flush(buildAccounts(1));
+    }
+    await cachedFixture.whenStable();
+    cachedFixture.destroy();
   });
 });

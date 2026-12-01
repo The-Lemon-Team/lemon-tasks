@@ -39,7 +39,7 @@ const TODOS_CONTAINER_ID = 'todos';
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './task-todo-checklist.component.html',
-  styles: [':host { display: block; contain: layout style; }'],
+  styles: [':host { display: block; }'],
 })
 export class TaskTodoChecklistComponent implements OnDestroy {
   private readonly ngZone = inject(NgZone);
@@ -62,6 +62,7 @@ export class TaskTodoChecklistComponent implements OnDestroy {
     gapPx: 6,
     defaultHeightPx: 36,
     tiltDeg: 0,
+    requireHandle: true,
     getContainerIds: () => [TODOS_CONTAINER_ID],
     getItems: () => this.items(),
     getItemId: (item) => item.id,

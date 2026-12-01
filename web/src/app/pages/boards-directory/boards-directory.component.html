@@ -1,29 +1,105 @@
-<div class="mx-auto max-w-[920px] space-y-6">
+<div class="mx-auto max-w-[920px] space-y-6" [attr.aria-busy]="showBoardsSkeleton() ? 'true' : null">
+  @if (showBoardsSkeleton()) {
+    <progress aria-label="Загрузка досок" class="visually-hidden"></progress>
+  }
+
+  <ng-template #boardCardSkeleton>
+    <div
+      aria-hidden="true"
+      data-test-id="board-card-skeleton"
+      class="overflow-hidden rounded-lg border border-tile-border bg-tile shadow-tile"
+    >
+      <div class="relative h-16 w-full overflow-hidden">
+        <div class="lemon-skeleton h-full w-full"></div>
+        <div class="absolute right-2 top-1.5">
+          <span class="lemon-skeleton block h-3.5 w-6 rounded"></span>
+        </div>
+      </div>
+      <div class="flex items-center justify-between gap-2 border-t border-tile-border bg-tile px-2.5 py-2">
+        <div class="lemon-skeleton h-4 w-2/3 rounded"></div>
+        <span class="lemon-skeleton h-4 w-5 shrink-0 rounded-full"></span>
+      </div>
+    </div>
+  </ng-template>
+
   <!-- Recently Viewed (Compact Trello style) -->
-  <section class="space-y-2.5">
-    <div class="flex items-center justify-between gap-2">
-      <h2 class="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-text-muted">
+  <section
+    data-test-id="recent-boards-section"
+    class="lemon-glass-section space-y-3.5 rounded-2xl border p-4 sm:p-5"
+  >
+    <div class="flex items-center justify-between gap-2 border-b border-black/10 pb-2.5 dark:border-white/10">
+      <h2 class="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-text-main/85">
         <span aria-hidden="true">🕒</span>
         <span>Недавно просмотренное</span>
       </h2>
-      <span class="text-[11px] text-text-muted">Всего досок: {{ api.boards().length }}</span>
+      @if (showBoardsSkeleton()) {
+        <span
+          aria-hidden="true"
+          data-test-id="boards-count-skeleton"
+          class="lemon-skeleton inline-block h-5 w-24 rounded-full"
+        ></span>
+      } @else {
+        <span class="rounded-full border border-white/50 bg-white/45 px-2.5 py-0.5 text-[11px] font-semibold text-text-main shadow-sm dark:border-white/15 dark:bg-white/10">
+          Всего досок: {{ api.boards().length }}
+        </span>
+      }
     </div>
 
     <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
-      @for (b of recentBoards(); track b.id) {
-        <app-board-cover-card [board]="b" />
+      @if (showBoardsSkeleton()) {
+        @for (item of recentSkeletonItems; track item) {
+          <ng-container [ngTemplateOutlet]="boardCardSkeleton" />
+        }
+      } @else {
+        @for (b of recentBoards(); track b.id) {
+          <app-board-cover-card [board]="b" />
+        }
       }
     </div>
   </section>
 
   <!-- Workspaces (Compact Trello style) -->
-  <section class="space-y-4">
-    <h2 class="text-xs font-bold uppercase tracking-wider text-text-muted">
+  <section
+    data-test-id="workspaces-section"
+    class="lemon-glass-section space-y-4 rounded-2xl border p-4 sm:p-5"
+  >
+    <h2 class="border-b border-black/10 pb-2.5 text-xs font-bold uppercase tracking-wider text-text-main/85 dark:border-white/10">
       Ваши рабочие пространства
     </h2>
 
-    @for (ws of workspaces(); track ws.id) {
-      <div class="space-y-2.5">
+    @if (showBoardsSkeleton()) {
+      <div
+        class="space-y-3 rounded-xl border border-white/45 bg-white/20 p-3.5 dark:border-white/10 dark:bg-white/[0.04]"
+        aria-hidden="true"
+        data-test-id="workspace-skeleton"
+      >
+        <header class="flex flex-wrap items-center gap-2.5">
+          <div class="flex items-center gap-2">
+            <span class="lemon-skeleton inline-block h-7 w-7 rounded-md"></span>
+            <span class="lemon-skeleton inline-block h-5 w-48 rounded-md"></span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="lemon-skeleton inline-block h-[26px] w-20 rounded-md"></span>
+            <span class="lemon-skeleton inline-block h-[26px] w-36 rounded-md"></span>
+            <span class="lemon-skeleton inline-block h-[26px] w-28 rounded-md"></span>
+          </div>
+        </header>
+
+        <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+          @for (item of workspaceSkeletonItems; track item) {
+            <ng-container [ngTemplateOutlet]="boardCardSkeleton" />
+          }
+
+          <div class="flex min-h-[99px] flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-white/50 bg-white/25 p-3 dark:border-white/15 dark:bg-white/[0.05]">
+            <span class="lemon-skeleton h-4 w-24 rounded"></span>
+            <span class="lemon-skeleton h-3 w-12 rounded"></span>
+          </div>
+        </div>
+      </div>
+    } @else {
+      @for (ws of workspaces(); track ws.id) {
+      <div class="space-y-3 rounded-xl border border-white/45 bg-white/20 p-3.5 dark:border-white/10 dark:bg-white/[0.04]">
         <header class="flex flex-wrap items-center gap-2.5">
           <div class="flex items-center gap-2">
             <span class="inline-flex h-7 w-7 items-center justify-center rounded-md text-xs font-extrabold shadow-sm" [class]="ws.badgeClass">
@@ -107,13 +183,14 @@
           <button
             type="button"
             (click)="api.createBoardModalOpen.set(true)"
-            class="flex min-h-[98px] flex-col items-center justify-center gap-0.5 rounded-lg border border-dashed border-tile-border bg-tile-subtle/75 p-3 text-xs font-semibold text-text-secondary transition hover:border-primary/60 hover:bg-control-hover hover:text-text-main"
+            class="flex min-h-[98px] flex-col items-center justify-center gap-0.5 rounded-lg border border-dashed border-white/55 bg-white/25 p-3 text-xs font-semibold text-text-main/80 transition hover:border-primary/60 hover:bg-white/45 hover:text-text-main dark:border-white/15 dark:bg-white/[0.05] dark:hover:bg-white/10"
           >
             <span>Создать доску</span>
             <span class="text-[10px] font-normal text-text-muted">Всего: {{ ws.boards.length }}</span>
           </button>
         </div>
       </div>
+      }
     }
   </section>
 </div>

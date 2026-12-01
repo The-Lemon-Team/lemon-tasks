@@ -12,7 +12,7 @@
       [lemonDndItem]="item.id"
       [lemonDndItemController]="dnd"
       [lemonDndItemData]="item"
-      class="select-none touch-manipulation"
+      class="touch-manipulation"
     >
       <div
         [style.transform]="nudgeY !== 0 ? 'translate3d(0, ' + nudgeY + 'px, 0)' : null"
@@ -25,7 +25,7 @@
         [class]="
           isDraggingRow
             ? 'rounded-lg border border-dashed border-primary/55 bg-primary/[0.05] px-2.5 py-1.5 text-xs'
-            : 'flex items-center justify-between gap-2 rounded-lg border border-tile-border bg-tile px-2.5 py-1.5 text-xs cursor-grab active:cursor-grabbing hover:border-primary/40'
+            : 'flex items-center justify-between gap-2 rounded-lg border border-tile-border bg-tile px-2.5 py-1.5 text-xs cursor-default hover:border-primary/40'
         "
         [class.opacity-0]="isSettlingRow"
       >
@@ -38,9 +38,9 @@
             <span
               data-dnd-handle
               title="Перетащить пункт"
-              class="inline-flex shrink-0 cursor-grab items-center text-text-muted/65 hover:text-text-main active:cursor-grabbing"
+              class="inline-flex h-5 w-4 shrink-0 cursor-grab items-center justify-center rounded text-text-muted/65 transition hover:bg-control-hover hover:text-text-main active:cursor-grabbing"
             >
-              <svg class="h-3.5 w-3.5" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+              <svg class="pointer-events-none h-3.5 w-3.5" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
                 <circle cx="5.5" cy="3.5" r="1.2" />
                 <circle cx="10.5" cy="3.5" r="1.2" />
                 <circle cx="5.5" cy="8" r="1.2" />
@@ -49,18 +49,20 @@
                 <circle cx="10.5" cy="12.5" r="1.2" />
               </svg>
             </span>
-            <label data-dnd-ignore class="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
-              <input
-                data-dnd-ignore
-                type="checkbox"
-                [checked]="item.completed"
-                (change)="todoToggled.emit(item.id)"
-                class="shrink-0 accent-primary"
-              />
-              <span class="truncate" [class]="item.completed ? 'line-through text-text-muted' : 'text-text-main'">
-                {{ item.title }}
-              </span>
-            </label>
+            <div class="flex min-w-0 flex-1 items-center">
+              <label data-dnd-ignore class="inline-flex min-w-0 max-w-full cursor-pointer select-none items-center gap-2">
+                <input
+                  data-dnd-ignore
+                  type="checkbox"
+                  [checked]="item.completed"
+                  (change)="todoToggled.emit(item.id)"
+                  class="shrink-0 cursor-pointer accent-primary"
+                />
+                <span class="truncate" [class]="item.completed ? 'line-through text-text-muted' : 'text-text-main'">
+                  {{ item.title }}
+                </span>
+              </label>
+            </div>
           </div>
 
           <div class="flex shrink-0 items-center gap-1.5" data-dnd-ignore (pointerdown)="$event.stopPropagation()">

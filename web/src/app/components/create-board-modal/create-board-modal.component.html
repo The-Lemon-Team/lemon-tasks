@@ -3,10 +3,10 @@
   (dismissed)="close()"
   aria-labelledby="create-board-modal-title"
   data-test-id="create-board-modal"
-  class="lemon-native-dialog w-full max-w-md"
+  class="lemon-native-dialog max-w-[420px]"
 >
-  <div class="floating-card flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-2xl text-text-main">
-    <header class="flex items-center justify-between border-b border-tile-border bg-tile-subtle/70 px-5 py-3">
+  <div class="floating-card flex max-h-[85dvh] w-full flex-col overflow-hidden rounded-2xl text-text-main">
+    <header class="flex items-center justify-between border-b border-tile-border bg-tile-subtle/70 px-4 py-2.5">
       <h1 id="create-board-modal-title" class="text-sm font-bold text-text-main">Новая доска задач</h1>
       <button
         type="button"
@@ -19,18 +19,18 @@
     </header>
 
     <form (ngSubmit)="submit()" class="flex min-h-0 flex-1 flex-col">
-      <div class="flex-1 space-y-3.5 overflow-y-auto p-5 text-xs lemon-scrollbar">
+      <div class="flex-1 space-y-2.5 overflow-y-auto p-4 text-xs lemon-scrollbar">
         <!-- Trello-style Mini Board Preview Stage -->
         <div
           data-test-id="create-board-theme-preview"
-          class="relative isolate mx-auto flex h-[132px] w-[224px] flex-col overflow-hidden rounded-xl border border-tile-border bg-platform px-2.5 pb-2.5 pt-2 shadow-md"
+          class="relative isolate mx-auto flex h-[104px] w-[184px] flex-col overflow-hidden rounded-xl border border-tile-border bg-platform px-2 pb-2 pt-1.5 shadow-md"
         >
           <lemon-board-background-layer [config]="selectedBackground()" />
 
           <!-- Mini Top Brand Emblem -->
-          <div class="relative z-10 mb-1.5 flex justify-center" aria-hidden="true">
-            <span class="inline-flex h-4 w-4 items-center justify-center rounded-[4px] bg-white/90 text-[10px] shadow-xs">
-              <svg class="h-3 w-3 text-slate-800" viewBox="0 0 16 16" fill="currentColor">
+          <div class="relative z-10 mb-1 flex justify-center" aria-hidden="true">
+            <span class="inline-flex h-3.5 w-3.5 items-center justify-center rounded-[4px] bg-white/90 text-[9px] shadow-xs">
+              <svg class="h-2.5 w-2.5 text-slate-800" viewBox="0 0 16 16" fill="currentColor">
                 <rect x="2.5" y="2.5" width="4.5" height="10" rx="1" />
                 <rect x="9" y="2.5" width="4.5" height="6.5" rx="1" />
               </svg>
@@ -38,47 +38,47 @@
           </div>
 
           <!-- Three Mini Kanban Columns Silhouette -->
-          <div class="relative z-10 grid flex-1 grid-cols-3 items-start gap-1.5" aria-hidden="true">
+          <div class="relative z-10 grid flex-1 grid-cols-3 items-start gap-1" aria-hidden="true">
             <div class="space-y-1 rounded-md bg-white/85 p-1 shadow-xs dark:bg-slate-900/80">
-              <div class="h-1.5 w-6 rounded-xs bg-slate-300 dark:bg-slate-600"></div>
-              <div class="rounded-xs bg-white p-1 shadow-2xs dark:bg-slate-800">
-                <div class="h-1 w-8 rounded-xs bg-slate-300/90 dark:bg-slate-600"></div>
+              <div class="h-1 w-5 rounded-xs bg-slate-300 dark:bg-slate-600"></div>
+              <div class="rounded-xs bg-white p-0.5 shadow-2xs dark:bg-slate-800">
+                <div class="h-1 w-7 rounded-xs bg-slate-300/90 dark:bg-slate-600"></div>
               </div>
-              <div class="rounded-xs bg-white p-1 shadow-2xs dark:bg-slate-800">
-                <div class="h-1 w-6 rounded-xs bg-slate-300/90 dark:bg-slate-600"></div>
+              <div class="rounded-xs bg-white p-0.5 shadow-2xs dark:bg-slate-800">
+                <div class="h-1 w-5 rounded-xs bg-slate-300/90 dark:bg-slate-600"></div>
               </div>
-              <div class="rounded-xs bg-white p-1 shadow-2xs dark:bg-slate-800">
-                <div class="mb-1 h-4 rounded-xs bg-slate-200/80 dark:bg-slate-700/80"></div>
+              <div class="rounded-xs bg-white p-0.5 shadow-2xs dark:bg-slate-800">
+                <div class="mb-0.5 h-3 rounded-xs bg-slate-200/80 dark:bg-slate-700/80"></div>
                 <div class="h-1 w-4 rounded-xs bg-slate-300/90 dark:bg-slate-600"></div>
               </div>
             </div>
 
             <div class="space-y-1 rounded-md bg-white/85 p-1 shadow-xs dark:bg-slate-900/80">
-              <div class="h-1.5 w-8 rounded-xs bg-slate-300 dark:bg-slate-600"></div>
-              <div class="rounded-xs bg-white p-1 shadow-2xs dark:bg-slate-800">
-                <div class="h-1 w-5 rounded-xs bg-slate-300/90 dark:bg-slate-600"></div>
+              <div class="h-1 w-7 rounded-xs bg-slate-300 dark:bg-slate-600"></div>
+              <div class="rounded-xs bg-white p-0.5 shadow-2xs dark:bg-slate-800">
+                <div class="h-1 w-4 rounded-xs bg-slate-300/90 dark:bg-slate-600"></div>
               </div>
-              <div class="space-y-0.5 rounded-xs bg-white p-1 shadow-2xs dark:bg-slate-800">
+              <div class="space-y-0.5 rounded-xs bg-white p-0.5 shadow-2xs dark:bg-slate-800">
                 <div class="h-1 w-full rounded-xs bg-slate-300/90 dark:bg-slate-600"></div>
-                <div class="h-1 w-6 rounded-xs bg-slate-200 dark:bg-slate-700"></div>
+                <div class="h-1 w-5 rounded-xs bg-slate-200 dark:bg-slate-700"></div>
               </div>
             </div>
 
             <div class="space-y-1 rounded-md bg-white/85 p-1 shadow-xs dark:bg-slate-900/80">
-              <div class="h-1.5 w-5 rounded-xs bg-slate-300 dark:bg-slate-600"></div>
-              <div class="rounded-xs bg-white p-1 shadow-2xs dark:bg-slate-800">
-                <div class="mb-1 h-5 rounded-xs bg-slate-200/80 dark:bg-slate-700/80"></div>
-                <div class="h-1 w-6 rounded-xs bg-slate-300/90 dark:bg-slate-600"></div>
+              <div class="h-1 w-4 rounded-xs bg-slate-300 dark:bg-slate-600"></div>
+              <div class="rounded-xs bg-white p-0.5 shadow-2xs dark:bg-slate-800">
+                <div class="mb-0.5 h-3.5 rounded-xs bg-slate-200/80 dark:bg-slate-700/80"></div>
+                <div class="h-1 w-5 rounded-xs bg-slate-300/90 dark:bg-slate-600"></div>
               </div>
-              <div class="rounded-xs bg-white p-1 shadow-2xs dark:bg-slate-800">
-                <div class="h-1 w-7 rounded-xs bg-slate-300/90 dark:bg-slate-600"></div>
+              <div class="rounded-xs bg-white p-0.5 shadow-2xs dark:bg-slate-800">
+                <div class="h-1 w-6 rounded-xs bg-slate-300/90 dark:bg-slate-600"></div>
               </div>
             </div>
           </div>
         </div>
 
         <!-- Swatch Strip ("Фон") -->
-        <div class="space-y-2">
+        <div class="space-y-1.5">
           <div class="flex items-center justify-between gap-2">
             <span class="text-xs font-bold text-text-main">Фон</span>
             <span class="text-[11px] text-text-muted">
@@ -90,7 +90,7 @@
             </span>
           </div>
 
-          <div class="grid grid-cols-6 gap-2" role="radiogroup" aria-label="Выбор фона доски">
+          <div class="grid grid-cols-6 gap-1.5" role="radiogroup" aria-label="Выбор фона доски">
             @for (p of quickPatterns; track p.id) {
               @let selected = isPatternSelected(p.id);
               <button
@@ -101,7 +101,7 @@
                 [title]="p.name"
                 [attr.data-test-id]="'create-board-theme-swatch-' + p.id"
                 (click)="selectPattern(p)"
-                class="relative isolate h-9 overflow-hidden rounded-lg border bg-platform transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
+                class="relative isolate h-8 overflow-hidden rounded-lg border bg-platform transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
                 [class]="
                   selected
                     ? 'border-primary ring-2 ring-primary/45'
@@ -112,7 +112,7 @@
                 @if (selected) {
                   <span
                     aria-hidden="true"
-                    class="relative z-10 inline-flex h-5 w-5 items-center justify-center rounded-full bg-white/95 text-[11px] font-black text-slate-900 shadow-sm"
+                    class="relative z-10 inline-flex h-4 w-4 items-center justify-center rounded-full bg-white/95 text-[10px] font-black text-slate-900 shadow-sm"
                   >
                     ✓
                   </span>
@@ -128,7 +128,7 @@
               (click)="showMoreThemes.set(!showMoreThemes())"
               title="Все темы, текстуры и атмосфера"
               aria-label="Ещё фоны и настройки темы"
-              class="inline-flex h-9 items-center justify-center rounded-lg border text-sm font-bold tracking-widest transition"
+              class="inline-flex h-8 items-center justify-center rounded-lg border text-sm font-bold tracking-widest transition"
               [class]="
                 showMoreThemes()
                   ? 'border-primary bg-primary-container text-primary'
@@ -237,7 +237,7 @@
         </div>
 
         <label class="block">
-          <span class="text-text-secondary">Название доски</span>
+          <span class="text-[11px] font-medium text-text-secondary">Название доски</span>
           <input
             [(ngModel)]="title"
             name="title"
@@ -245,47 +245,62 @@
             autofocus
             data-test-id="create-board-title-input"
             placeholder="Например: Core Flows Sprint"
-            class="mt-1 w-full rounded-lg border border-control-border bg-control px-3 py-2 text-text-main placeholder:text-text-muted focus:border-primary focus:outline-none"
+            class="mt-1 w-full rounded-lg border border-control-border bg-control px-2.5 py-1.5 text-text-main placeholder:text-text-muted focus:border-primary focus:outline-none"
           />
         </label>
 
-        <div class="grid grid-cols-2 gap-2.5">
+        <div class="grid grid-cols-3 gap-2">
           <label class="block">
-            <span class="text-text-secondary">Префикс ключей (напр. CF)</span>
+            <span class="text-[11px] font-medium text-text-secondary">Префикс ключей</span>
             <input
               [(ngModel)]="keyPrefix"
               name="keyPrefix"
               maxlength="5"
               placeholder="LT"
-              class="mt-1 w-full rounded-lg border border-control-border bg-control px-3 py-2 uppercase text-text-main focus:border-primary focus:outline-none"
+              class="mt-1 w-full rounded-lg border border-control-border bg-control px-2.5 py-1.5 uppercase text-text-main focus:border-primary focus:outline-none"
             />
           </label>
           <label class="block">
-            <span class="text-text-secondary">TimeLines Board ID</span>
+            <span class="text-[11px] font-medium text-text-secondary">Башня / Эмитент</span>
+            <select
+              [(ngModel)]="towerElement"
+              name="towerElement"
+              class="mt-1 w-full rounded-lg border border-control-border bg-control px-2 py-1.5 text-text-main focus:border-primary focus:outline-none"
+            >
+              <option value="">Без башни</option>
+              <option value="GENESIS">GENESIS (Эмитент)</option>
+              <option value="FIRE">FIRE (Огонь)</option>
+              <option value="WATER">WATER (Вода)</option>
+              <option value="AIR">AIR (Воздух / Wind)</option>
+              <option value="EARTH">EARTH (Земля)</option>
+            </select>
+          </label>
+          <label class="block">
+            <span class="text-[11px] font-medium text-text-secondary">TimeLines Board ID</span>
             <input
               [(ngModel)]="timelineBoardId"
               name="timelineBoardId"
-              class="mt-1 w-full rounded-lg border border-control-border bg-control px-3 py-2 text-text-main focus:border-primary focus:outline-none"
+              class="mt-1 w-full rounded-lg border border-control-border bg-control px-2.5 py-1.5 text-text-main focus:border-primary focus:outline-none"
             />
           </label>
         </div>
 
         <label class="block">
-          <span class="text-text-secondary">Описание</span>
+          <span class="text-[11px] font-medium text-text-secondary">Описание</span>
           <textarea
             [(ngModel)]="description"
             name="description"
             rows="2"
-            class="mt-1 w-full rounded-lg border border-control-border bg-control px-3 py-2 text-text-main focus:border-primary focus:outline-none"
+            class="mt-1 w-full rounded-lg border border-control-border bg-control px-2.5 py-1.5 text-text-main focus:border-primary focus:outline-none"
           ></textarea>
         </label>
 
         <!-- Configurable Initial Tasklists -->
-        <div class="space-y-1.5 rounded-xl border border-tile-border bg-tile-subtle/70 p-3">
+        <div class="space-y-1.5 rounded-xl border border-tile-border bg-tile-subtle/70 p-2.5">
           <div class="flex items-center justify-between">
-            <span class="font-semibold text-text-secondary">Списки задач ({{ columns().length }})</span>
+            <span class="text-[11px] font-semibold text-text-secondary">Списки задач ({{ columns().length }})</span>
           </div>
-          <div class="max-h-32 space-y-1.5 overflow-y-auto pr-0.5 lemon-scrollbar">
+          <div class="max-h-28 space-y-1 overflow-y-auto pr-0.5 lemon-scrollbar">
             @for (col of columns(); track col.id; let idx = $index) {
               <div class="flex items-center gap-1.5">
                 <input
@@ -307,7 +322,7 @@
               </div>
             }
           </div>
-          <div class="flex items-center gap-1.5 pt-1">
+          <div class="flex items-center gap-1.5 pt-0.5">
             <input
               type="text"
               [(ngModel)]="newColumnTitle"
@@ -328,7 +343,7 @@
         </div>
       </div>
 
-      <footer class="flex justify-end gap-2 border-t border-tile-border bg-tile-subtle/70 px-5 py-3 text-xs">
+      <footer class="flex justify-end gap-2 border-t border-tile-border bg-tile-subtle/70 px-4 py-2.5 text-xs">
         <button
           type="button"
           (click)="close()"

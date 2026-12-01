@@ -7,10 +7,12 @@ import {
   CachedContainerRect,
   CachedItemRect,
   computeBoardReorderUpdates,
+  computeColumnReorderUpdates,
   computeCrossInsertIndex,
   computeCrossInsertIndexCached,
   computeEdgeScrollVelocity,
   computeIntraInsertIndex,
+  computeIntraInsertIndexHorizontal,
   findTargetContainer,
   findTargetContainerCached,
 } from '../../projects/tasks-ui/src/dnd/board-dnd.utils';
@@ -221,6 +223,59 @@ describe('Board DnD Utils (lemon-feed port)', () => {
     fixture.destroy();
   });
 
+  it('scopes grab cursor and drag activation in TaskTodoChecklistComponent to the dedicated handle', async () => {
+    await TestBed.configureTestingModule({
+      imports: [TaskTodoChecklistComponent],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(TaskTodoChecklistComponent);
+    const items: TaskTodoItem[] = [
+      { id: 'a', title: 'First item', completed: false },
+      { id: 'b', title: 'Second item', completed: true },
+    ];
+    fixture.componentRef.setInput('items', items);
+    fixture.detectChanges();
+
+    const rootEl = fixture.nativeElement as HTMLElement;
+    const rowBox = rootEl.querySelector('.touch-manipulation > div') as HTMLElement;
+    const handle = rootEl.querySelector('[data-dnd-handle]') as HTMLElement;
+    const label = rootEl.querySelector('label') as HTMLLabelElement;
+    const checkbox = rootEl.querySelector('input[type="checkbox"]') as HTMLInputElement;
+
+    expect(rowBox.className).toContain('cursor-default');
+    expect(rowBox.className).not.toContain('cursor-grab');
+    expect(handle.className).toContain('cursor-grab');
+    expect(label.className).toContain('cursor-pointer');
+    expect(label.className).not.toContain('flex-1');
+    expect(checkbox.className).toContain('cursor-pointer');
+
+    // Dragging from the row padding outside the handle must NOT activate DnD
+    rowBox.dispatchEvent(
+      new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerId: 1, pointerType: 'mouse', clientX: 120, clientY: 10 }),
+    );
+    window.dispatchEvent(
+      new PointerEvent('pointermove', { bubbles: true, pointerId: 1, pointerType: 'mouse', clientX: 120, clientY: 40 }),
+    );
+    expect(fixture.componentInstance.dnd.activeId()).toBeNull();
+    window.dispatchEvent(
+      new PointerEvent('pointerup', { bubbles: true, pointerId: 1, pointerType: 'mouse', clientX: 120, clientY: 40 }),
+    );
+
+    // Dragging from the dedicated handle activates DnD
+    handle.dispatchEvent(
+      new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerId: 2, pointerType: 'mouse', clientX: 10, clientY: 10 }),
+    );
+    window.dispatchEvent(
+      new PointerEvent('pointermove', { bubbles: true, pointerId: 2, pointerType: 'mouse', clientX: 10, clientY: 40 }),
+    );
+    expect(fixture.componentInstance.dnd.activeId()).toBe('a');
+    window.dispatchEvent(
+      new PointerEvent('pointerup', { bubbles: true, pointerId: 2, pointerType: 'mouse', clientX: 10, clientY: 40 }),
+    );
+
+    fixture.destroy();
+  });
+
   it('prevents closed cross-slot overflow and keeps card widths stable during DnD', async () => {
     await TestBed.configureTestingModule({
       imports: [TasksBoardComponent],
@@ -392,5 +447,159 @@ describe('Board DnD Utils (lemon-feed port)', () => {
     expect(dnd.isColumnActiveOrHovered('OTHER')).toBeFalse();
 
     fixture.destroy();
+  });
+
+  it('computes horizontal intra-container insert index with ±6px hysteresis and column reorder updates', () => {
+    const rects = new Map<string, CachedItemRect>([
+      ['c1', { id: 'c1', top: 0, bottom: 300, height: 300, left: 0, right: 272, width: 272 }],
+      ['c2', { id: 'c2', top: 0, bottom: 300, height: 300, left: 284, right: 556, width: 272 }],
+      ['c3', { id: 'c3', top: 0, bottom: 300, height: 300, left: 568, right: 840, width: 272 }],
+    ]);
+    // c2 midpoint is 284 + 136 = 420. With prevIdx=0, threshold is 420 + 6 = 426.
+    expect(computeIntraInsertIndexHorizontal(423, ['c1', 'c2', 'c3'], 'c1', rects, 0, 0)).toBe(0);
+    expect(computeIntraInsertIndexHorizontal(430, ['c1', 'c2', 'c3'], 'c1', rects, 0, 0)).toBe(1);
+    // Scrolled horizontally left by 100px shifts c3 midpoint (704) to 604
+    expect(computeIntraInsertIndexHorizontal(615, ['c1', 'c2', 'c3'], 'c1', rects, 100, 1)).toBe(2);
+
+    const cols: TaskBoardColumn[] = [
+      { id: 'c1', title: 'To Do', color: 'sky', order: 0 },
+      { id: 'c2', title: 'Doing', color: 'amber', order: 1 },
+      { id: 'c3', title: 'Done', color: 'emerald', order: 2 },
+    ];
+    expect(computeColumnReorderUpdates(['c2', 'c3', 'c1'], cols)).toEqual([
+      { id: 'c2', title: 'Doing', color: 'amber', order: 0 },
+      { id: 'c3', title: 'Done', color: 'emerald', order: 1 },
+      { id: 'c1', title: 'To Do', color: 'sky', order: 2 },
+    ]);
+  });
+
+  it('supports Trello-style column pointer DnD by header, ignores card handles and header buttons, and supports keyboard reordering', async () => {
+    await TestBed.configureTestingModule({
+      imports: [TasksBoardComponent],
+    }).compileComponents();
+
+    const fixture: ComponentFixture<TasksBoardComponent> = TestBed.createComponent(TasksBoardComponent);
+    const hostEl = fixture.nativeElement as HTMLElement;
+    hostEl.style.display = 'block';
+    hostEl.style.width = '960px';
+    hostEl.style.height = '420px';
+    document.body.appendChild(hostEl);
+
+    const board: TaskBoardView = {
+      id: 'b1',
+      slug: 'b1',
+      title: 'Board',
+      description: null,
+      keyPrefix: 'LT',
+      columns: [
+        { id: 'TODO', title: 'В работе', color: 'amber', order: 0 },
+        { id: 'REVIEW', title: 'На проверке', color: 'indigo', order: 1 },
+        { id: 'DONE', title: 'Готово', color: 'emerald', order: 2 },
+      ],
+      towerElement: null,
+      seasonsStreamSlug: 's',
+      seasonsFeedSlug: 'f',
+      defaultFlowId: null,
+      timelineBoardId: null,
+      tasksCount: 1,
+      createdAt: '2026-12-01T00:00:00.000Z',
+      updatedAt: '2026-12-01T00:00:00.000Z',
+    };
+    const task = makeTask('t1', 'TODO', 0);
+
+    fixture.componentRef.setInput('board', board);
+    fixture.componentRef.setInput('tasks', [task]);
+    fixture.detectChanges();
+
+    const reorderedEvents: TaskBoardColumn[][] = [];
+    fixture.componentInstance.columnsReordered.subscribe((cols) => reorderedEvents.push(cols));
+
+    // 1. Clicking settings button inside header must NOT start column drag
+    const settingsBtn = hostEl.querySelector('[data-test-id="board-column-settings-btn"]') as HTMLButtonElement;
+    settingsBtn.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, clientX: 20, clientY: 20 }));
+    window.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 120, clientY: 20 }));
+    expect(fixture.componentInstance.columnDnd.activeId()).toBeNull();
+    window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: 120, clientY: 20 }));
+
+    // 2. Dragging card's [data-dnd-handle] must NOT start column drag
+    const cardHandle = hostEl.querySelector('lemon-task-card [data-dnd-handle]') as HTMLElement;
+    expect(cardHandle).toBeTruthy();
+    cardHandle.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, clientX: 50, clientY: 100 }));
+    window.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 180, clientY: 100 }));
+    expect(fixture.componentInstance.columnDnd.activeId()).toBeNull();
+    window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: 180, clientY: 100 }));
+
+    // 3. Dragging column 0 header horizontally past column 1 reorders columns and renders overlay
+    const headers = Array.from(hostEl.querySelectorAll('[data-test-id="board-column-drag-handle"]')) as HTMLElement[];
+    const col0Rect = hostEl.querySelector('[data-column-id="TODO"]')!.getBoundingClientRect();
+    const col1Rect = hostEl.querySelector('[data-column-id="REVIEW"]')!.getBoundingClientRect();
+    const startX = col0Rect.left + 80;
+    const startY = col0Rect.top + 16;
+
+    headers[0].dispatchEvent(
+      new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerId: 1, pointerType: 'mouse', clientX: startX, clientY: startY }),
+    );
+    window.dispatchEvent(
+      new PointerEvent('pointermove', { bubbles: true, pointerId: 1, pointerType: 'mouse', clientX: startX + 20, clientY: startY }),
+    );
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.columnDnd.activeId()).toBe('TODO');
+    expect(hostEl.querySelector('[data-test-id="board-column-drag-overlay"]')).toBeTruthy();
+
+    // Move column 0 past column 1's midpoint
+    const movePastCol1X = col1Rect.left + col1Rect.width / 2 + 40;
+    window.dispatchEvent(
+      new PointerEvent('pointermove', { bubbles: true, pointerId: 1, pointerType: 'mouse', clientX: movePastCol1X, clientY: startY }),
+    );
+    // Flush rAF frame synchronously via controller for deterministic test verification
+    fixture.componentInstance.columnDnd['flushDragFrame'](performance.now() + 16);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.columnDnd.intraInsertIndex()).toBe(1);
+    expect(fixture.componentInstance.getColumnShiftX('TODO', 0)).toBeGreaterThan(0);
+    expect(fixture.componentInstance.getColumnShiftX('REVIEW', 1)).toBeLessThan(0);
+
+    window.dispatchEvent(
+      new PointerEvent('pointerup', { bubbles: true, pointerId: 1, pointerType: 'mouse', clientX: movePastCol1X, clientY: startY }),
+    );
+    fixture.detectChanges();
+
+    expect(reorderedEvents.length).toBe(1);
+    expect(reorderedEvents[0].map((c) => c.id)).toEqual(['REVIEW', 'TODO', 'DONE']);
+    expect(reorderedEvents[0].map((c) => c.order)).toEqual([0, 1, 2]);
+
+    // 4. Keyboard grab-move-drop on column grip handle (Space -> ArrowRight -> Space)
+    const grips = Array.from(hostEl.querySelectorAll('[data-test-id="board-column-drag-grip"]')) as HTMLButtonElement[];
+    grips[0].focus();
+    grips[0].dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.keyboardGrabbedColumnId()).toBe('TODO');
+    expect(grips[0].getAttribute('aria-pressed')).toBe('true');
+
+    // Move right once then cancel with Escape -> no emit
+    grips[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.displayColumns().map((c) => c.id)).toEqual(['REVIEW', 'TODO', 'DONE']);
+
+    grips[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.keyboardGrabbedColumnId()).toBeNull();
+    expect(fixture.componentInstance.displayColumns().map((c) => c.id)).toEqual(['TODO', 'REVIEW', 'DONE']);
+    expect(reorderedEvents.length).toBe(1);
+
+    // Grab again, move right twice, commit with Enter
+    grips[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    fixture.detectChanges();
+    grips[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    grips[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    grips[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    fixture.detectChanges();
+
+    expect(reorderedEvents.length).toBe(2);
+    expect(reorderedEvents[1].map((c) => c.id)).toEqual(['REVIEW', 'DONE', 'TODO']);
+
+    fixture.destroy();
+    hostEl.remove();
   });
 });

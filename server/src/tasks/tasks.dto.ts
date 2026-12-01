@@ -559,3 +559,15 @@ export class ShareTaskTimelineDto {
   @IsString()
   noteText?: string;
 }
+
+export class MigrateEconomyTasksDto {
+  @ApiPropertyOptional({ description: 'Lemon Economy API URL (defaults to LEMON_ECONOMY_API_URL or http://127.0.0.1:3020/api)' })
+  @IsOptional()
+  @IsString()
+  economyApiUrl?: string;
+
+  @ApiPropertyOptional({ type: [Object], description: 'Optional explicit SpaceTask list to migrate without remote fetch' })
+  @IsOptional()
+  @IsArray()
+  tasks?: Record<string, unknown>[];
+}

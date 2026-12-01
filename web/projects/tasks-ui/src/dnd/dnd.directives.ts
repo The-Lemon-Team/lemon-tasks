@@ -111,18 +111,35 @@ export class LemonDndOverlayDirective<T = unknown> implements OnDestroy {
   selector: '[lemonDndBoardScroll]',
   standalone: true,
 })
-export class LemonDndBoardScrollDirective<T = unknown> implements OnDestroy {
+export class LemonDndBoardScrollDirective implements OnDestroy {
   private readonly el = inject(ElementRef<HTMLElement>);
 
-  readonly dnd = input.required<TrelloDndController<T>>({ alias: 'lemonDndBoardScroll' });
+  readonly dnd = input.required<TrelloDndController<any> | readonly TrelloDndController<any>[]>({
+    alias: 'lemonDndBoardScroll',
+  });
+
+  private registered: TrelloDndController<any>[] = [];
 
   constructor() {
     effect(() => {
-      this.dnd().registerBoardScroll(this.el.nativeElement);
+      const value = this.dnd();
+      const next = Array.isArray(value) ? [...value] : [value];
+      for (const prev of this.registered) {
+        if (!next.includes(prev)) {
+          prev.registerBoardScroll(null);
+        }
+      }
+      for (const ctrl of next) {
+        ctrl.registerBoardScroll(this.el.nativeElement);
+      }
+      this.registered = next;
     });
   }
 
   ngOnDestroy(): void {
-    this.dnd().registerBoardScroll(null);
+    for (const ctrl of this.registered) {
+      ctrl.registerBoardScroll(null);
+    }
+    this.registered = [];
   }
 }

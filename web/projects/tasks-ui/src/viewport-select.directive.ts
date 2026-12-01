@@ -1,4 +1,13 @@
-import { DestroyRef, Directive, ElementRef, effect, inject } from '@angular/core';
+import {
+  AfterRenderRef,
+  DestroyRef,
+  Directive,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  effect,
+  inject,
+} from '@angular/core';
 import { CloudThemedSelectComponent } from '@lemon/universe-ui';
 
 const VIEWPORT_GAP_PX = 6;
@@ -20,10 +29,13 @@ export class TasksViewportSelectDirective {
   private readonly host = inject(ElementRef<HTMLElement>);
   private readonly select = inject(CloudThemedSelectComponent, { self: true });
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
   private readonly anchorName = `--lemon-select-${++nextSelectAnchorId}`;
 
   private listenersAttached = false;
   private rafId: number | null = null;
+  private pendingAfterRender: AfterRenderRef | null = null;
+  private panelObserver: MutationObserver | null = null;
 
   private readonly onViewportChange = (): void => {
     if (!this.select.isOpen()) return;
@@ -44,24 +56,61 @@ export class TasksViewportSelectDirective {
       const align = this.select.align();
 
       if (!open) {
+        this.cancelPendingRenderSync();
+        this.disconnectPanelObserver();
         this.detachListeners();
         return;
       }
 
       if (typeof window === 'undefined') return;
 
-      const synced = this.syncPanelPosition(placement, align);
-      if (!synced) {
-        queueMicrotask(() => {
-          if (this.select.isOpen()) {
-            this.syncPanelPosition(this.select.placement(), this.select.align());
-          }
-        });
-      }
+      // Sync immediately if the panel is already mounted (e.g. TestBed or open filter update),
+      // and observe DOM render via both afterNextRender (ApplicationRef.tick) and MutationObserver
+      // (Zone ticks / ComponentFixture.detectChanges) so promotion always happens right after mount.
+      this.syncPanelPosition(placement, align);
+      this.scheduleAfterRenderSync();
+      this.ensurePanelObserver();
       this.attachListeners();
     });
 
-    this.destroyRef.onDestroy(() => this.detachListeners());
+    this.destroyRef.onDestroy(() => {
+      this.cancelPendingRenderSync();
+      this.disconnectPanelObserver();
+      this.detachListeners();
+    });
+  }
+
+  private scheduleAfterRenderSync(): void {
+    this.cancelPendingRenderSync();
+    this.pendingAfterRender = afterNextRender(
+      () => {
+        this.pendingAfterRender = null;
+        if (this.select.isOpen()) {
+          this.syncPanelPosition(this.select.placement(), this.select.align());
+        }
+      },
+      { injector: this.injector },
+    );
+  }
+
+  private cancelPendingRenderSync(): void {
+    this.pendingAfterRender?.destroy();
+    this.pendingAfterRender = null;
+  }
+
+  private ensurePanelObserver(): void {
+    if (this.panelObserver || typeof MutationObserver === 'undefined') return;
+    this.panelObserver = new MutationObserver(() => {
+      if (this.select.isOpen()) {
+        this.syncPanelPosition(this.select.placement(), this.select.align());
+      }
+    });
+    this.panelObserver.observe(this.host.nativeElement, { childList: true, subtree: true });
+  }
+
+  private disconnectPanelObserver(): void {
+    this.panelObserver?.disconnect();
+    this.panelObserver = null;
   }
 
   private syncPanelPosition(placement: 'down' | 'up', align: 'left' | 'right'): boolean {

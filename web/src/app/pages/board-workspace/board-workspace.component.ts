@@ -90,7 +90,45 @@ function makeColumnId(title: string, existingIds: ReadonlySet<string>): string {
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './board-workspace.component.html',
-  styles: [':host { display: flex; flex-direction: column; flex: 1 1 0%; min-height: 0; }'],
+  styles: [
+    `
+      :host {
+        display: flex;
+        flex-direction: column;
+        flex: 1 1 0%;
+        min-height: 0;
+      }
+
+      /* Reserve the widest label track across states so toggling never resizes the button */
+      .patterns-toggle-label {
+        display: inline-grid;
+        place-items: center;
+      }
+
+      .patterns-toggle-label > span,
+      .patterns-toggle-label::before,
+      .patterns-toggle-label::after {
+        grid-area: 1 / 1;
+      }
+
+      .patterns-toggle-label::before,
+      .patterns-toggle-label::after {
+        visibility: hidden;
+        pointer-events: none;
+        user-select: none;
+      }
+
+      .patterns-toggle-label::before {
+        content: '✦ Паттерны: Вкл';
+        content: '✦ Паттерны: Вкл' / '';
+      }
+
+      .patterns-toggle-label::after {
+        content: 'Паттерны: Выкл';
+        content: 'Паттерны: Выкл' / '';
+      }
+    `,
+  ],
 })
 export class BoardWorkspaceComponent implements OnDestroy {
   protected readonly api = inject(TasksApiService);
@@ -499,6 +537,12 @@ export class BoardWorkspaceComponent implements OnDestroy {
 
   async handleReorderTasks(ev: { boardId: string; items: TaskReorderItem[] }): Promise<void> {
     await this.api.reorderTasks(ev.boardId, ev.items);
+  }
+
+  async handleReorderColumns(columns: TaskBoardColumn[]): Promise<void> {
+    const board = this.api.activeBoard();
+    if (!board) return;
+    await this.api.reorderColumns(board.id, columns);
   }
 
   async handleToggleTodo(ev: { taskId: string; todoId: string }): Promise<void> {

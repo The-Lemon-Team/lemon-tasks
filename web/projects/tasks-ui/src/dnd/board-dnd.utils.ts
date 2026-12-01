@@ -22,7 +22,11 @@ export interface CachedItemRect {
   top: number;
   bottom: number;
   height: number;
+  left?: number;
+  right?: number;
+  width?: number;
   offsetTop?: number;
+  offsetLeft?: number;
 }
 
 export interface CachedContainerRect {
@@ -34,6 +38,7 @@ export interface CachedContainerRect {
   width: number;
   height: number;
   initialScrollTop: number;
+  initialScrollLeft?: number;
 }
 
 export function arrayMove<T>(array: readonly T[], from: number, to: number): T[] {
@@ -281,6 +286,62 @@ export function computeCrossInsertIndex(
   return nextIndex;
 }
 
+function computeIntraInsertIndexAlongAxis(
+  centerPos: number,
+  items: readonly string[],
+  activeId: string,
+  cachedRects: ReadonlyMap<string, CachedItemRect>,
+  scrollDelta: number,
+  prevIdx: number | null,
+  axis: 'x' | 'y',
+): number {
+  const originIndex = items.indexOf(activeId);
+  if (originIndex === -1 || items.length <= 1) return Math.max(0, originIndex);
+
+  const effectivePrev = prevIdx ?? originIndex;
+  let target = originIndex;
+
+  const getMidpoint = (r: CachedItemRect): number | null => {
+    if (axis === 'x') {
+      if (r.left === undefined || r.width === undefined) return null;
+      return r.left - scrollDelta + r.width / 2;
+    }
+    return r.top - scrollDelta + r.height / 2;
+  };
+
+  for (let i = originIndex + 1; i < items.length; i++) {
+    const r = cachedRects.get(items[i]);
+    if (!r) continue;
+    const midpoint = getMidpoint(r);
+    if (midpoint === null) continue;
+    const threshold =
+      effectivePrev < i ? midpoint + SLOT_HYSTERESIS_PX : midpoint - SLOT_HYSTERESIS_PX;
+    if (centerPos > threshold) {
+      target = i;
+    } else {
+      break;
+    }
+  }
+
+  if (target === originIndex) {
+    for (let i = originIndex - 1; i >= 0; i--) {
+      const r = cachedRects.get(items[i]);
+      if (!r) continue;
+      const midpoint = getMidpoint(r);
+      if (midpoint === null) continue;
+      const threshold =
+        effectivePrev <= i ? midpoint + SLOT_HYSTERESIS_PX : midpoint - SLOT_HYSTERESIS_PX;
+      if (centerPos < threshold) {
+        target = i;
+      } else {
+        break;
+      }
+    }
+  }
+
+  return Math.max(0, Math.min(items.length - 1, target));
+}
+
 /**
  * Evaluates intra-container target index using pre-drag cached rects (adjusted by live
  * container scroll delta) and `±6px` hysteresis, avoiding layout reads and transform feedback loops.
@@ -293,43 +354,63 @@ export function computeIntraInsertIndex(
   scrollDeltaY: number,
   prevIdx: number | null,
 ): number {
-  const originIndex = items.indexOf(activeId);
-  if (originIndex === -1 || items.length <= 1) return Math.max(0, originIndex);
+  return computeIntraInsertIndexAlongAxis(
+    cardCenterY,
+    items,
+    activeId,
+    cachedRects,
+    scrollDeltaY,
+    prevIdx,
+    'y',
+  );
+}
 
-  const effectivePrev = prevIdx ?? originIndex;
-  let target = originIndex;
+/**
+ * Evaluates horizontal intra-container target index (e.g. board columns) using pre-drag
+ * cached rects adjusted by live horizontal scroll delta and `±6px` hysteresis.
+ */
+export function computeIntraInsertIndexHorizontal(
+  centerX: number,
+  items: readonly string[],
+  activeId: string,
+  cachedRects: ReadonlyMap<string, CachedItemRect>,
+  scrollDeltaX: number,
+  prevIdx: number | null,
+): number {
+  return computeIntraInsertIndexAlongAxis(
+    centerX,
+    items,
+    activeId,
+    cachedRects,
+    scrollDeltaX,
+    prevIdx,
+    'x',
+  );
+}
 
-  // Check downward slots (originIndex + 1 .. items.length - 1)
-  for (let i = originIndex + 1; i < items.length; i++) {
-    const r = cachedRects.get(items[i]);
-    if (!r) continue;
-    const midpoint = r.top - scrollDeltaY + r.height / 2;
-    const thresholdY =
-      effectivePrev < i ? midpoint + SLOT_HYSTERESIS_PX : midpoint - SLOT_HYSTERESIS_PX;
-    if (cardCenterY > thresholdY) {
-      target = i;
-    } else {
-      break;
-    }
+/**
+ * Rebuilds `TaskBoardColumn[]` in the finalized drag order with normalized `order` indices.
+ */
+export function computeColumnReorderUpdates(
+  orderedColumnIds: readonly string[],
+  columns: readonly TaskBoardColumn[],
+): TaskBoardColumn[] {
+  const byId = new Map(columns.map((c) => [c.id, c]));
+  const seen = new Set<string>();
+  const next: TaskBoardColumn[] = [];
+
+  for (const id of orderedColumnIds) {
+    const match = byId.get(id);
+    if (!match || seen.has(id)) continue;
+    seen.add(id);
+    next.push({ ...match, order: next.length });
   }
-
-  // If not moved down, check upward slots (originIndex - 1 .. 0)
-  if (target === originIndex) {
-    for (let i = originIndex - 1; i >= 0; i--) {
-      const r = cachedRects.get(items[i]);
-      if (!r) continue;
-      const midpoint = r.top - scrollDeltaY + r.height / 2;
-      const thresholdY =
-        effectivePrev <= i ? midpoint + SLOT_HYSTERESIS_PX : midpoint - SLOT_HYSTERESIS_PX;
-      if (cardCenterY < thresholdY) {
-        target = i;
-      } else {
-        break;
-      }
-    }
+  for (const col of columns) {
+    if (seen.has(col.id)) continue;
+    seen.add(col.id);
+    next.push({ ...col, order: next.length });
   }
-
-  return Math.max(0, Math.min(items.length - 1, target));
+  return next;
 }
 
 /**

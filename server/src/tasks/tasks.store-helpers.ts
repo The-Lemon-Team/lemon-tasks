@@ -1,8 +1,12 @@
 import {
+  ExternalSpaceTaskInput,
+  normalizeTowerElement,
+  resolveBoardIdForTower,
   TaskActivityEntryView,
   TaskBoardColumn,
   TaskBoardView,
   TaskCommentView,
+  TaskKind,
   TaskLinkType,
   TaskLinkView,
   TaskMediaAttachment,
@@ -18,6 +22,7 @@ import {
   INITIAL_ACCOUNTS_SEED,
   INITIAL_BOARDS_SEED,
   INITIAL_COMMENTS_SEED,
+  INITIAL_SPACE_BOUNTIES_SEED,
   INITIAL_TASKS_SEED,
 } from './tasks.seed';
 
@@ -106,6 +111,130 @@ export function normalizeMediaAttachments(raw: any[] | undefined): TaskMediaAtta
     }));
 }
 
+export function mapSpaceStatusToBoardStatus(raw?: string | null): string {
+  const s = (raw || '').trim().toUpperCase();
+  if (s === 'COMPLETED' || s === 'DONE') return 'DONE';
+  if (s === 'UNDER_REVIEW' || s === 'IN_REVIEW') return 'IN_REVIEW';
+  if (s === 'IN_PROGRESS') return 'IN_PROGRESS';
+  if (s === 'BACKLOG') return 'BACKLOG';
+  return 'TODO';
+}
+
+export interface MigratedSpaceTaskDraft {
+  id: string;
+  boardId: string;
+  key: string;
+  title: string;
+  description: string | null;
+  status: string;
+  priority: TaskPriority;
+  taskKind: TaskKind;
+  reporterAccountId: string | null;
+  todoItems: TaskTodoItem[];
+  tags: string[];
+  timelineBoardId: string | null;
+  seasonsFeedSlug: string;
+  towerElement: string;
+  performers: Array<{ accountId: string; role: TaskPerformerRole }>;
+}
+
+export function buildMigratedSpaceTaskDraft(
+  input: ExternalSpaceTaskInput,
+  boardsById: ReadonlyMap<string, Pick<TaskBoardView, 'id' | 'keyPrefix' | 'timelineBoardId' | 'seasonsFeedSlug'>>,
+  accountsByActorOrId: ReadonlyMap<string, TaskTrackerAccountView>,
+  keyNumber: number,
+): MigratedSpaceTaskDraft {
+  const tower = normalizeTowerElement(input.towerElement) ?? 'GENESIS';
+  const boardId = resolveBoardIdForTower(tower);
+  const board = boardsById.get(boardId);
+  const prefix = board?.keyPrefix || 'GEN';
+  const taskKey = `${prefix}-${keyNumber}`;
+
+  const resolveAccountId = (actorOrId?: string | null): string | null => {
+    const clean = (actorOrId || '').trim();
+    if (!clean) return null;
+    const acc = accountsByActorOrId.get(clean.toLowerCase());
+    return acc?.id ?? null;
+  };
+
+  const performers: Array<{ accountId: string; role: TaskPerformerRole }> = [];
+  const seenPerf = new Set<string>();
+  const addPerformer = (actorOrId: string | null | undefined, role: TaskPerformerRole) => {
+    const accountId = resolveAccountId(actorOrId);
+    if (!accountId || seenPerf.has(accountId)) return;
+    seenPerf.add(accountId);
+    performers.push({ accountId, role });
+  };
+  addPerformer(input.assigneeActorId, 'LEAD');
+  for (const p of input.participants ?? []) {
+    addPerformer(p, 'PERFORMER');
+  }
+
+  const rewards =
+    Array.isArray(input.rewards) && input.rewards.length > 0
+      ? input.rewards.filter((r) => Number(r.amount) > 0)
+      : Number(input.rewardAmount ?? 0) > 0
+        ? [{ currency: input.currency || 'AP', amount: Number(input.rewardAmount) }]
+        : [];
+  const rewardSummary = rewards.map((r) => `${r.amount} ${r.currency}`).join(' + ');
+  const primaryAmount = rewards.reduce((max, r) => Math.max(max, Number(r.amount || 0)), 0);
+  const priority: TaskPriority = primaryAmount >= 1000 ? 'CRITICAL' : primaryAmount >= 400 ? 'HIGH' : 'MEDIUM';
+  const taskKind: TaskKind = input.id.startsWith('bounty-1') ? 'EPIC' : 'STORY';
+
+  const descriptionParts = [
+    input.description?.trim() || '',
+    rewardSummary ? `Награда: ${rewardSummary}` : '',
+    input.issuer ? `Эмитент: ${input.issuer}` : '',
+  ].filter(Boolean);
+
+  const todoItems = normalizeTodoItems(
+    (input.steps ?? []).map((step, idx) => {
+      const assigneeId = resolveAccountId(step.assigneeActorId);
+      const stepDone = String(step.status || '').toUpperCase() === 'DONE';
+      return {
+        id: step.stepId || `todo-${input.id}-${idx + 1}`,
+        title: step.title,
+        completed: stepDone,
+        priority: 'MEDIUM',
+        ...(assigneeId ? { assigneeAccountIds: [assigneeId] } : {}),
+      };
+    }),
+    'lemon-economy',
+  );
+
+  const tags = Array.from(
+    new Set(
+      [
+        `bounty:${input.id}`,
+        'space-bounty',
+        tower.toLowerCase(),
+        ...(rewards.length > 0 ? [`reward:${rewards[0].amount}-${rewards[0].currency}`] : []),
+      ].filter(Boolean),
+    ),
+  );
+
+  const reporterAccountId =
+    resolveAccountId('actor-alexey') ?? resolveAccountId('actor-starleader') ?? null;
+
+  return {
+    id: input.id,
+    boardId,
+    key: taskKey,
+    title: input.title.trim(),
+    description: descriptionParts.length > 0 ? descriptionParts.join('\n') : null,
+    status: mapSpaceStatusToBoardStatus(input.status),
+    priority,
+    taskKind,
+    reporterAccountId,
+    todoItems,
+    tags,
+    timelineBoardId: input.sourceBoardId ?? board?.timelineBoardId ?? null,
+    seasonsFeedSlug: board?.seasonsFeedSlug ?? `tasks-board-${tower.toLowerCase()}`,
+    towerElement: tower,
+    performers,
+  };
+}
+
 export function createSeededMemoryStore(): MemoryTasksStore {
   const now = new Date().toISOString();
   const accounts = new Map<string, TaskTrackerAccountView>();
@@ -126,8 +255,12 @@ export function createSeededMemoryStore(): MemoryTasksStore {
 
   const tasks = new Map<string, Omit<TaskView, 'performers' | 'links' | 'commentsCount'>>();
   const performers = new Map<string, MemoryPerformerRecord[]>();
+  const boardTaskCounters = new Map<string, number>();
+
   for (let i = 0; i < INITIAL_TASKS_SEED.length; i++) {
     const t = INITIAL_TASKS_SEED[i];
+    const nextPos = boardTaskCounters.get(t.boardId) ?? 0;
+    boardTaskCounters.set(t.boardId, nextPos + 1);
     tasks.set(t.id, {
       id: t.id,
       boardId: t.boardId,
@@ -150,7 +283,7 @@ export function createSeededMemoryStore(): MemoryTasksStore {
       timelineNoteId: null,
       towerElement: t.towerElement ?? null,
       dueDate: null,
-      position: i,
+      position: nextPos,
       createdAt: now,
       updatedAt: now,
       completedAt: t.status === 'DONE' ? now : null,
@@ -158,6 +291,57 @@ export function createSeededMemoryStore(): MemoryTasksStore {
     performers.set(
       t.id,
       t.performers.map((p) => ({
+        accountId: p.accountId,
+        role: p.role,
+        assignedAt: now,
+      })),
+    );
+  }
+
+  const accountsIndex = new Map<string, TaskTrackerAccountView>();
+  for (const acc of accounts.values()) {
+    accountsIndex.set(acc.id.toLowerCase(), acc);
+    if (acc.actorId) accountsIndex.set(acc.actorId.toLowerCase(), acc);
+  }
+  const keyCounters = new Map<string, number>();
+  for (const spaceTask of INITIAL_SPACE_BOUNTIES_SEED) {
+    const tower = normalizeTowerElement(spaceTask.towerElement) ?? 'GENESIS';
+    const boardId = resolveBoardIdForTower(tower);
+    const nextNum = (keyCounters.get(boardId) ?? 0) + 1;
+    keyCounters.set(boardId, nextNum);
+    const draft = buildMigratedSpaceTaskDraft(spaceTask, boards, accountsIndex, nextNum);
+    const nextPos = boardTaskCounters.get(draft.boardId) ?? 0;
+    boardTaskCounters.set(draft.boardId, nextPos + 1);
+    tasks.set(draft.id, {
+      id: draft.id,
+      boardId: draft.boardId,
+      key: draft.key,
+      title: draft.title,
+      description: draft.description,
+      status: draft.status,
+      priority: draft.priority,
+      taskKind: draft.taskKind,
+      reporterAccountId: draft.reporterAccountId,
+      todoItems: draft.todoItems,
+      tags: draft.tags,
+      mediaAttachments: [],
+      lemonCoreFlowId: null,
+      lemonCoreFlowType: null,
+      lemonCoreFlowStatus: null,
+      seasonsNoteId: null,
+      seasonsFeedSlug: draft.seasonsFeedSlug,
+      timelineBoardId: draft.timelineBoardId,
+      timelineNoteId: null,
+      towerElement: draft.towerElement,
+      dueDate: null,
+      position: nextPos,
+      createdAt: now,
+      updatedAt: now,
+      completedAt: draft.status === 'DONE' ? now : null,
+    });
+    performers.set(
+      draft.id,
+      draft.performers.map((p) => ({
         accountId: p.accountId,
         role: p.role,
         assignedAt: now,

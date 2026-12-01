@@ -3,6 +3,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import {
   BoardWorkspaceView,
   CharacterTaskDiaryView,
+  TaskBoardColumn,
   TaskBoardView,
   TaskDetailView,
   TaskLinkType,
@@ -53,6 +54,7 @@ export class TasksApiService {
   readonly bindAccountModalOpen = signal<boolean>(false);
   readonly sseConnected = signal<boolean>(false);
   readonly loading = signal<boolean>(false);
+  readonly directoryLoading = signal<boolean>(false);
   readonly error = signal<string | null>(null);
 
   readonly activeBoard = computed<TaskBoardView | null>(() => {
@@ -67,6 +69,7 @@ export class TasksApiService {
 
   private sse: EventSource | null = null;
   private skipSseRefreshUntil = 0;
+  private directoryInFlightCount = 0;
 
   private readRecentBoardIds(): string[] {
     if (typeof window === 'undefined') return [];
@@ -90,6 +93,8 @@ export class TasksApiService {
   }
 
   async loadDirectory(): Promise<void> {
+    this.directoryInFlightCount += 1;
+    this.directoryLoading.set(true);
     this.loading.set(true);
     this.error.set(null);
     try {
@@ -105,6 +110,8 @@ export class TasksApiService {
     } catch (err) {
       this.error.set(err instanceof Error ? err.message : 'Ошибка загрузки Lemon Tasks');
     } finally {
+      this.directoryInFlightCount = Math.max(0, this.directoryInFlightCount - 1);
+      this.directoryLoading.set(this.directoryInFlightCount > 0);
       this.loading.set(false);
     }
   }
@@ -270,6 +277,31 @@ export class TasksApiService {
       );
     }
     return updated;
+  }
+
+  async reorderColumns(boardId: string, columns: TaskBoardColumn[]): Promise<void> {
+    if (columns.length === 0) return;
+    const prevBoards = this.boards();
+    this.skipSseRefreshUntil = Date.now() + 800;
+
+    // Optimistic layout commit on Frame 1 (zero snap-back or network lag)
+    this.boards.update((prev) =>
+      prev.map((b) => (b.id === boardId ? { ...b, columns } : b)),
+    );
+
+    try {
+      const updated = await firstValueFrom(
+        this.http.patch<TaskBoardView>(`${this.apiBase}/boards/${encodeURIComponent(boardId)}`, {
+          columns,
+        }),
+      );
+      this.boards.update((prev) =>
+        prev.map((b) => (b.id === updated.id ? { ...b, ...updated } : b)),
+      );
+    } catch (err) {
+      this.boards.set(prevBoards);
+      this.error.set(err instanceof Error ? err.message : 'Ошибка сохранения порядка колонок');
+    }
   }
 
   async createTask(body: Record<string, unknown>): Promise<TaskDetailView> {

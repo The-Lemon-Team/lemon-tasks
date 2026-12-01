@@ -158,4 +158,72 @@ describe('Viewport-aware hero selection dropdown', () => {
     expect(panelRect.bottom).toBeLessThanOrEqual(triggerRect.top + 1);
     fixture.destroy();
   });
+
+  it('promotes header dropdown above <main> even when effect() flushes before DOM render (Zone tick order)', async () => {
+    @Component({
+      standalone: true,
+      imports: [CloudThemedSelectComponent, TasksViewportSelectDirective],
+      template: `
+        <div class="relative isolate flex h-dvh flex-col overflow-hidden">
+          <header class="relative z-30 shrink-0 border-b px-3 py-1.5">
+            <div class="flex justify-end">
+              <lemon-themed-select
+                [options]="options()"
+                [value]="selected()"
+                [searchable]="true"
+                [compact]="true"
+                align="right"
+                panelWidthClass="w-72"
+                (valueChange)="selected.set($event)"
+              />
+            </div>
+          </header>
+          <main class="relative z-10 flex min-h-0 flex-1 flex-col overflow-hidden bg-slate-200">
+            <div class="h-full w-full" data-test-id="main-surface">Board area</div>
+          </main>
+        </div>
+      `,
+    })
+    class HeaderOverMainHostComponent {
+      readonly options = signal<CloudSelectOption<string | null>[]>(
+        Array.from({ length: 8 }, (_, idx) => ({
+          value: `hero-${idx}`,
+          label: `Герой ${idx}`,
+        })),
+      );
+      readonly selected = signal<string | null>('hero-0');
+    }
+
+    const fixture = TestBed.createComponent(HeaderOverMainHostComponent);
+    fixture.detectChanges();
+
+    const hostEl = fixture.nativeElement as HTMLElement;
+    const triggerBtn = hostEl.querySelector('.ls-trig') as HTMLButtonElement;
+    triggerBtn.click();
+
+    // Simulate Angular ZoneAwareEffectScheduler flushing effect() via microtask BEFORE ApplicationRef.tick() renders @if (isOpen())
+    TestBed.flushEffects();
+    await Promise.resolve();
+    expect(hostEl.querySelector('.ls-panel')).toBeNull();
+
+    // Now Angular renders the DOM and runs afterNextRender hooks
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const panel = hostEl.querySelector('.ls-panel') as HTMLElement | null;
+    expect(panel).not.toBeNull();
+    if (Object.hasOwn(HTMLElement.prototype, 'popover')) {
+      expect(panel!.matches(':popover-open')).toBeTrue();
+    }
+    expect(panel!.hasAttribute('data-vs-anchored') || panel!.hasAttribute('data-vs-fixed')).toBeTrue();
+
+    const panelRect = panel!.getBoundingClientRect();
+    const hitEl = document.elementFromPoint(
+      panelRect.left + panelRect.width / 2,
+      panelRect.top + Math.min(40, panelRect.height / 2),
+    );
+    expect(hitEl).not.toBeNull();
+    expect(panel!.contains(hitEl)).toBeTrue();
+    fixture.destroy();
+  });
 });

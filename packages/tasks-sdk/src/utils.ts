@@ -1,4 +1,44 @@
-import { TaskCommentThreadNode, TaskCommentView, TaskTodoItem } from './types';
+import {
+  TaskCommentThreadNode,
+  TaskCommentView,
+  TaskTodoItem,
+  TowerBoardElement,
+} from './types';
+
+export const TOWER_BOARD_IDS: Record<TowerBoardElement, string> = {
+  GENESIS: 'board-tower-genesis',
+  FIRE: 'board-tower-fire',
+  WATER: 'board-tower-water',
+  AIR: 'board-tower-air',
+  EARTH: 'board-tower-earth',
+};
+
+const TOWER_ALIASES: Record<string, TowerBoardElement> = {
+  GENESIS: 'GENESIS',
+  MAIN: 'GENESIS',
+  EMITTER: 'GENESIS',
+  COMMON: 'GENESIS',
+  COMMON_ISSUER: 'GENESIS',
+  'GENESIS-EMITTER': 'GENESIS',
+  FIRE: 'FIRE',
+  WATER: 'WATER',
+  AIR: 'AIR',
+  WIND: 'AIR',
+  EARTH: 'EARTH',
+};
+
+/** Normalizes tower aliases (including WIND -> AIR and MAIN/COMMON_ISSUER -> GENESIS). */
+export function normalizeTowerElement(raw?: string | null): TowerBoardElement | null {
+  const key = (raw || '').trim().toUpperCase();
+  if (!key) return null;
+  return TOWER_ALIASES[key] ?? null;
+}
+
+/** Resolves the canonical Lemon Tasks board ID for a given tower element (defaults to GENESIS). */
+export function resolveBoardIdForTower(towerElement?: string | null): string {
+  const normalized = normalizeTowerElement(towerElement) ?? 'GENESIS';
+  return TOWER_BOARD_IDS[normalized];
+}
 
 export type CommentSortMode = 'TOP' | 'NEWEST';
 

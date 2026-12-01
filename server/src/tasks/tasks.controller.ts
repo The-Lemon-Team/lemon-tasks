@@ -21,6 +21,7 @@ import {
   CreateBoardDto,
   CreateTaskDto,
   CreateTaskLinkDto,
+  MigrateEconomyTasksDto,
   PerformerAssignmentDto,
   ReorderTasksDto,
   ShareTaskTimelineDto,
@@ -56,9 +57,26 @@ export class TasksController {
   /* -------------------------------- Boards -------------------------------- */
 
   @Get('boards')
-  @ApiOperation({ summary: 'List all Task Tracker boards' })
-  listBoards() {
-    return this.tasks.listBoards();
+  @ApiOperation({ summary: 'List all Task Tracker boards (optionally filtered by towerElement)' })
+  @ApiQuery({ name: 'towerElement', required: false })
+  listBoards(@Query('towerElement') towerElement?: string) {
+    return this.tasks.listBoards(towerElement);
+  }
+
+  @Get('boards/by-tower/:towerElement')
+  @ApiOperation({ summary: 'Get the board workspace attached to a Tower (GENESIS, FIRE, WATER, AIR/WIND, EARTH)' })
+  getBoardByTower(@Param('towerElement') towerElement: string) {
+    return this.tasks.getBoardByTower(towerElement);
+  }
+
+  @Post('boards/migrate/economy')
+  @ApiOperation({ summary: 'Idempotently migrate SpaceTask bounties from Lemon Economy into the 5 Tower/Issuer boards' })
+  @ApiBody({ type: MigrateEconomyTasksDto })
+  migrateEconomyTasks(@Body() dto?: MigrateEconomyTasksDto) {
+    return this.tasks.migrateSpaceTasks({
+      economyApiUrl: dto?.economyApiUrl,
+      tasks: dto?.tasks as any,
+    });
   }
 
   @Get('boards/:boardIdOrSlug')

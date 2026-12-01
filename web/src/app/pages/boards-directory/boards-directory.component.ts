@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, HostListener, inject, OnInit, signal } from '@angular/core';
 import { TaskBoardView, TaskTrackerAccountView } from '@lemon/tasks-sdk';
 import {
@@ -28,12 +29,17 @@ type PopoverElement = HTMLElement & {
 @Component({
   selector: 'app-boards-directory',
   standalone: true,
-  imports: [BoardCoverCardComponent, ActorAvatarComponent, HeroAvatarStackComponent],
+  imports: [NgTemplateOutlet, BoardCoverCardComponent, ActorAvatarComponent, HeroAvatarStackComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './boards-directory.component.html',
 })
 export class BoardsDirectoryComponent implements OnInit {
   protected readonly api = inject(TasksApiService);
+  readonly recentSkeletonItems = [0, 1, 2, 3];
+  readonly workspaceSkeletonItems = [0, 1, 2];
+  readonly showBoardsSkeleton = computed<boolean>(
+    () => this.api.boards().length === 0 && (this.api.directoryLoading() || this.api.loading()),
+  );
   readonly supportsPopover =
     typeof HTMLElement !== 'undefined' && Object.hasOwn(HTMLElement.prototype, 'popover');
   readonly openMembersWorkspaceId = signal<string | null>(null);
@@ -108,7 +114,20 @@ export class BoardsDirectoryComponent implements OnInit {
   readonly workspaces = computed<WorkspaceGroup[]>(() => {
     const boards = this.api.boards();
     const coreBoards = boards.filter((b) => !b.towerElement);
-    const towerBoards = boards.filter((b) => Boolean(b.towerElement));
+    const towerOrder: Record<string, number> = {
+      GENESIS: 0,
+      FIRE: 1,
+      WATER: 2,
+      AIR: 3,
+      EARTH: 4,
+    };
+    const towerBoards = boards
+      .filter((b) => Boolean(b.towerElement))
+      .sort((a, b) => {
+        const oa = towerOrder[(a.towerElement || '').toUpperCase()] ?? 99;
+        const ob = towerOrder[(b.towerElement || '').toUpperCase()] ?? 99;
+        return oa !== ob ? oa - ob : a.title.localeCompare(b.title, 'ru');
+      });
     const ownerName = this.api.activeAccount()?.displayName || 'Lemon Stack';
     const groups: WorkspaceGroup[] = [
       {
