@@ -1,0 +1,250 @@
+<div
+  appModalOverlay
+  (dismissed)="close()"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="board-patterns-modal-title"
+  class="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm"
+>
+  <div class="floating-card flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl text-text-main">
+    <!-- Modal Header -->
+    <header class="flex items-center justify-between gap-3 border-b border-tile-border bg-tile-subtle/70 px-4 py-3">
+      <div class="flex min-w-0 items-center gap-2">
+        <span class="text-base" aria-hidden="true">{{ activePattern().icon }}</span>
+        <div class="min-w-0">
+          <h2 id="board-patterns-modal-title" class="truncate text-sm font-bold text-text-main">
+            {{ scope() === 'project' ? 'Фон и темы всего проекта' : 'Фон и паттерны доски' }}
+          </h2>
+          <p class="truncate text-[11px] text-text-muted">
+            @if (scope() === 'project') {
+              Применяется ко всем страницам и доскам без индивидуальной темы
+            } @else {
+              {{ boardTitle() }} ·
+              {{ hasIndividualOverride() ? 'Индивидуальная тема доски' : 'Общая тема / по умолчанию' }}
+            }
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button
+          type="button"
+          data-test-id="board-patterns-modal-toggle"
+          (click)="toggleEnabled()"
+          class="rounded-full border px-3 py-1 text-[11px] font-bold transition"
+          [class]="
+            isActive()
+              ? 'border-primary-border bg-primary-container text-primary'
+              : 'border-control-border bg-control text-text-secondary hover:bg-control-hover hover:text-text-main'
+          "
+        >
+          {{ isActive() ? '✦ Режим паттернов: Вкл' : 'Режим паттернов: Выкл' }}
+        </button>
+        <button
+          type="button"
+          (click)="close()"
+          aria-label="Закрыть"
+          class="rounded-lg px-2 py-1 text-xs text-text-muted transition hover:bg-control-hover hover:text-text-main"
+        >
+          ✕
+        </button>
+      </div>
+    </header>
+
+    <!-- Modal Body -->
+    <div class="flex-1 space-y-4 overflow-y-auto p-4 lemon-scrollbar">
+      <!-- 1. Live Preview Stage Banner -->
+      <div class="relative isolate flex h-32 flex-col justify-between overflow-hidden rounded-xl border border-tile-border bg-platform p-3 shadow-inner">
+        <lemon-board-background-layer [config]="config()" />
+
+        <div class="relative z-10 flex flex-wrap items-center justify-between gap-2">
+          <span class="inline-flex items-center gap-1 rounded-full border border-tile-border bg-tile/90 px-2.5 py-0.5 text-[10px] font-bold text-text-main shadow-sm backdrop-blur-sm">
+            <span>{{ activePattern().icon }}</span>
+            <span>{{ isActive() ? activePattern().name : 'Стандартный фон (паттерны выкл.)' }}</span>
+          </span>
+          <span class="inline-flex items-center gap-1 rounded-full border border-tile-border bg-tile/90 px-2.5 py-0.5 font-mono text-[10px] text-text-secondary shadow-sm backdrop-blur-sm">
+            <span>{{ activeMood().icon }}</span>
+            <span>{{ activeMood().shortName }}</span>
+          </span>
+        </div>
+
+        <!-- Tiny mock Kanban column silhouettes -->
+        <div class="relative z-10 grid grid-cols-3 gap-2 opacity-90" aria-hidden="true">
+          <div class="rounded-lg border border-panel-border bg-panel/80 p-1.5 backdrop-blur-xs">
+            <div class="mb-1 h-1.5 w-10 rounded-full bg-info/60"></div>
+            <div class="h-3 rounded bg-tile/90"></div>
+          </div>
+          <div class="rounded-lg border border-panel-border bg-panel/80 p-1.5 backdrop-blur-xs">
+            <div class="mb-1 h-1.5 w-12 rounded-full bg-warning/60"></div>
+            <div class="h-3 rounded bg-tile/90"></div>
+          </div>
+          <div class="rounded-lg border border-panel-border bg-panel/80 p-1.5 backdrop-blur-xs">
+            <div class="mb-1 h-1.5 w-8 rounded-full bg-success/60"></div>
+            <div class="h-3 rounded bg-tile/90"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. Pattern & Landscape Presets Grid -->
+      <div class="space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-bold text-text-main">Паттерны и горизонты (в стиле TimeLines)</span>
+          <span class="font-mono text-[10px] text-text-muted">{{ patterns.length }} вариантов</span>
+        </div>
+
+        <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          @for (p of patterns; track p.id) {
+            @let isSelected = (p.id === 'NONE' && !isActive()) || (isActive() && config().patternId === p.id);
+            <button
+              type="button"
+              [attr.data-test-id]="'board-pattern-option-' + p.id"
+              (click)="selectPattern(p)"
+              class="flex flex-col gap-2 rounded-xl border p-2.5 text-left transition"
+              [class]="
+                isSelected
+                  ? 'border-primary bg-primary-container/70 ring-1 ring-primary/35 shadow-sm'
+                  : 'border-tile-border bg-tile-subtle/75 hover:border-tile-border-hover hover:bg-control-hover'
+              "
+            >
+              <div class="relative isolate h-11 w-full overflow-hidden rounded-lg border border-tile-border/80 bg-platform">
+                @if (p.id !== 'NONE') {
+                  <lemon-board-background-layer [config]="previewConfigFor(p)" [compact]="true" />
+                }
+              </div>
+
+              <div class="flex min-w-0 items-start gap-2">
+                <span class="mt-0.5 shrink-0 text-base leading-none">{{ p.icon }}</span>
+                <div class="min-w-0 flex-1">
+                  <div class="flex flex-wrap items-center justify-between gap-1.5">
+                    <span class="text-xs font-bold text-text-main">{{ p.name }}</span>
+                    <span class="rounded border border-tile-border bg-tile px-1.5 py-0.5 font-mono text-[9px] font-semibold leading-none text-text-secondary">
+                      {{ p.badge }}
+                    </span>
+                  </div>
+                  <p class="mt-0.5 line-clamp-2 text-[11px] leading-snug text-text-secondary">
+                    {{ p.description }}
+                  </p>
+                </div>
+              </div>
+            </button>
+          }
+        </div>
+      </div>
+
+      <!-- 3. Pattern Texture, Lights & Sky Atmosphere -->
+      <div class="space-y-3 border-t border-tile-border pt-3">
+        <div class="text-xs font-bold text-text-main">Настройки паттерна и атмосферы</div>
+
+        <!-- Pattern Texture Overlay -->
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="text-xs font-semibold text-text-main">Текстура паттерна</div>
+            <div class="text-[11px] text-text-muted">Фоновая сетка, точки или диагональная штриховка</div>
+          </div>
+          <div class="flex flex-wrap items-center gap-1 rounded-lg border border-control-border bg-control p-0.5">
+            @for (tex of textures; track tex.id) {
+              <button
+                type="button"
+                [attr.data-test-id]="'board-pattern-texture-' + tex.id"
+                (click)="selectTexture(tex.id)"
+                class="rounded-md px-2.5 py-1 text-[11px] font-semibold transition"
+                [class]="
+                  config().texture === tex.id
+                    ? 'bg-primary text-on-primary shadow-sm'
+                    : 'text-text-secondary hover:bg-control-hover hover:text-text-main'
+                "
+              >
+                {{ tex.label }}
+              </button>
+            }
+          </div>
+        </div>
+
+        <!-- Horizon Lights Toggle -->
+        <div class="flex items-center justify-between gap-3">
+          <div>
+            <div class="text-xs font-semibold text-text-main">Огни и подсветка горизонта</div>
+            <div class="text-[11px] text-text-muted">Тёплые окна зданий, маяки и неоновые акценты</div>
+          </div>
+          <button
+            type="button"
+            data-test-id="board-pattern-lights-toggle"
+            (click)="toggleLights()"
+            class="shrink-0 rounded-full border px-3 py-1 text-[11px] font-bold transition"
+            [class]="
+              config().lightsEnabled
+                ? 'border-warning/45 bg-warning/15 text-warning'
+                : 'border-control-border bg-control text-text-secondary hover:bg-control-hover'
+            "
+          >
+            {{ config().lightsEnabled ? '✨ Включены' : 'Выключены' }}
+          </button>
+        </div>
+
+        <!-- Sky Atmosphere / Mood -->
+        <div class="space-y-1.5">
+          <div class="text-[11px] font-semibold text-text-secondary">Цветовая атмосфера неба:</div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            @for (m of moods; track m.id) {
+              <button
+                type="button"
+                [attr.data-test-id]="'board-pattern-mood-' + m.id"
+                (click)="selectMood(m.id)"
+                class="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-bold transition"
+                [class]="
+                  config().moodId === m.id
+                    ? 'border-primary bg-primary-container text-primary'
+                    : 'border-tile-border bg-tile-subtle text-text-main hover:border-tile-border-hover hover:bg-control-hover'
+                "
+                [title]="m.description"
+              >
+                <span>{{ m.icon }}</span>
+                <span>{{ m.shortName }}</span>
+              </button>
+            }
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal Footer -->
+    <footer class="flex flex-wrap items-center justify-between gap-2 border-t border-tile-border bg-tile-subtle/70 px-4 py-2.5">
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          data-test-id="board-patterns-reset-btn"
+          (click)="resetDefault.emit()"
+          class="rounded-lg border border-control-border bg-control px-3 py-1.5 text-[11px] font-semibold text-text-secondary transition hover:bg-control-hover hover:text-text-main"
+        >
+          {{
+            scope() === 'project'
+              ? 'Сбросить тему проекта'
+              : hasIndividualOverride()
+                ? 'Сбросить к теме проекта'
+                : 'Сбросить по умолчанию'
+          }}
+        </button>
+
+        @if (scope() === 'board') {
+          <button
+            type="button"
+            data-test-id="board-patterns-apply-project-btn"
+            (click)="applyToProject.emit(config())"
+            class="rounded-lg border border-primary-border bg-primary-container px-3 py-1.5 text-[11px] font-semibold text-primary transition hover:opacity-90"
+            title="Сделать эту тему основной для всего проекта"
+          >
+            Применить ко всему проекту
+          </button>
+        }
+      </div>
+
+      <button
+        type="button"
+        (click)="close()"
+        class="rounded-lg bg-primary px-4 py-1.5 text-[11px] font-bold text-on-primary transition hover:opacity-90"
+      >
+        Готово
+      </button>
+    </footer>
+  </div>
+</div>

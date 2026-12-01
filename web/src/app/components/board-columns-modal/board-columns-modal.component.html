@@ -1,0 +1,177 @@
+<dialog
+  lemonNativeDialog
+  (dismissed)="closed.emit()"
+  aria-labelledby="board-columns-modal-title"
+  data-test-id="board-columns-modal"
+  class="lemon-native-dialog w-full max-w-xl"
+>
+  <div class="floating-card flex max-h-[86dvh] w-full flex-col overflow-hidden rounded-2xl text-text-main">
+    <header class="flex items-center justify-between gap-3 border-b border-tile-border bg-tile-subtle/70 px-4 py-3">
+      <div class="min-w-0">
+        <h1 id="board-columns-modal-title" class="truncate text-sm font-bold text-text-main">
+          Настройка списков задач
+        </h1>
+        <p class="truncate text-[11px] text-text-muted">{{ boardTitle() }}</p>
+      </div>
+      <button
+        type="button"
+        (click)="closed.emit()"
+        aria-label="Закрыть"
+        class="rounded-lg px-2 py-1 text-xs text-text-muted transition hover:bg-control-hover hover:text-text-main"
+      >
+        ✕
+      </button>
+    </header>
+
+    <div class="flex-1 space-y-3 overflow-y-auto p-4 lemon-scrollbar">
+      <div class="space-y-2">
+        @for (col of draftColumns(); track col.id; let idx = $index) {
+          @let count = taskCountFor(col.id);
+          <div
+            class="flex flex-wrap items-center gap-2 rounded-xl border p-2.5 text-xs transition"
+            [class]="
+              focusColumnId() === col.id
+                ? 'border-primary bg-primary-container/35 ring-1 ring-primary/30'
+                : 'border-tile-border bg-tile-subtle/70'
+            "
+          >
+            <!-- Order controls -->
+            <div class="flex shrink-0 flex-col gap-0.5">
+              <button
+                type="button"
+                (click)="moveColumn(idx, -1)"
+                [disabled]="idx === 0"
+                title="Переместить выше"
+                aria-label="Переместить список выше"
+                class="rounded border border-control-border bg-control px-1.5 py-0 text-[10px] leading-tight text-text-secondary hover:bg-control-hover disabled:opacity-35"
+              >
+                ↑
+              </button>
+              <button
+                type="button"
+                (click)="moveColumn(idx, 1)"
+                [disabled]="idx === draftColumns().length - 1"
+                title="Переместить ниже"
+                aria-label="Переместить список ниже"
+                class="rounded border border-control-border bg-control px-1.5 py-0 text-[10px] leading-tight text-text-secondary hover:bg-control-hover disabled:opacity-35"
+              >
+                ↓
+              </button>
+            </div>
+
+            <!-- Title input -->
+            <div class="min-w-0 flex-1">
+              <input
+                type="text"
+                [ngModel]="col.title"
+                (ngModelChange)="updateTitle(idx, $event)"
+                [attr.data-test-id]="'column-title-input-' + col.id"
+                placeholder="Название списка..."
+                class="w-full min-w-0 rounded-lg border border-control-border bg-control px-2.5 py-1.5 text-xs font-semibold text-text-main focus:border-primary focus:outline-none"
+              />
+              <div class="mt-1 flex items-center gap-2 text-[10px] text-text-muted">
+                <span class="font-mono">{{ col.id }}</span>
+                <span>· Задач: {{ count }}</span>
+              </div>
+            </div>
+
+            <!-- Color dots -->
+            <div class="flex shrink-0 items-center gap-1" role="group" [attr.aria-label]="'Цвет для ' + col.title">
+              @for (c of colorOptions; track c.id) {
+                <button
+                  type="button"
+                  (click)="updateColor(idx, c.id)"
+                  [title]="c.label"
+                  [attr.aria-label]="c.label"
+                  class="inline-flex h-5 w-5 items-center justify-center rounded-full border transition"
+                  [class]="col.color === c.id ? 'border-primary ring-2 ring-primary/35' : 'border-tile-border'"
+                >
+                  <span class="h-2.5 w-2.5 rounded-full" [class]="c.dotClass"></span>
+                </button>
+              }
+            </div>
+
+            <!-- Delete list -->
+            <button
+              type="button"
+              (click)="removeColumn(idx)"
+              [disabled]="draftColumns().length <= 1"
+              [attr.data-test-id]="'column-remove-btn-' + col.id"
+              [title]="
+                draftColumns().length <= 1
+                  ? 'Нельзя удалить последний список'
+                  : count > 0
+                    ? 'Удалить список (задачи перейдут в первый список)'
+                    : 'Удалить список'
+              "
+              aria-label="Удалить список"
+              class="shrink-0 rounded-lg border border-transparent px-2 py-1 text-text-muted transition hover:border-danger/35 hover:bg-danger/15 hover:text-danger disabled:opacity-30"
+            >
+              ✕
+            </button>
+          </div>
+        }
+      </div>
+
+      <!-- Add new tasklist -->
+      <div class="rounded-xl border border-dashed border-tile-border bg-tile-subtle/50 p-3 text-xs">
+        <div class="mb-2 font-semibold text-text-secondary">Добавить новый список</div>
+        <div class="flex flex-wrap items-center gap-2">
+          <input
+            type="text"
+            [(ngModel)]="newTitle"
+            (keyup.enter)="addColumn()"
+            data-test-id="modal-add-column-input"
+            placeholder="Например: Тестирование / QA"
+            class="min-w-0 flex-1 rounded-lg border border-control-border bg-control px-2.5 py-1.5 text-xs text-text-main placeholder:text-text-muted focus:border-primary focus:outline-none"
+          />
+          <div class="flex shrink-0 items-center gap-1">
+            @for (c of colorOptions; track c.id) {
+              <button
+                type="button"
+                (click)="newColor = c.id"
+                [title]="c.label"
+                class="inline-flex h-5 w-5 items-center justify-center rounded-full border transition"
+                [class]="newColor === c.id ? 'border-primary ring-2 ring-primary/35' : 'border-tile-border'"
+              >
+                <span class="h-2.5 w-2.5 rounded-full" [class]="c.dotClass"></span>
+              </button>
+            }
+          </div>
+          <button
+            type="button"
+            data-test-id="modal-add-column-btn"
+            (click)="addColumn()"
+            [disabled]="!newTitle.trim()"
+            class="shrink-0 rounded-lg border border-primary-border bg-primary-container px-3 py-1.5 text-[11px] font-bold text-primary transition hover:opacity-90 disabled:opacity-40"
+          >
+            + Добавить
+          </button>
+        </div>
+      </div>
+
+      <p class="text-[11px] text-text-muted">
+        Если удалить список, в котором есть задачи, они автоматически перенесутся в первый список доски.
+      </p>
+    </div>
+
+    <footer class="flex items-center justify-end gap-2 border-t border-tile-border bg-tile-subtle/70 px-4 py-2.5 text-xs">
+      <button
+        type="button"
+        (click)="closed.emit()"
+        class="rounded-lg border border-control-border bg-control px-3 py-1.5 font-semibold text-text-secondary transition hover:bg-control-hover hover:text-text-main"
+      >
+        Отмена
+      </button>
+      <button
+        type="button"
+        data-test-id="board-columns-save-btn"
+        (click)="submit()"
+        [disabled]="!canSave()"
+        class="rounded-lg bg-primary px-4 py-1.5 font-bold text-on-primary transition hover:opacity-90 disabled:opacity-40"
+      >
+        Сохранить списки
+      </button>
+    </footer>
+  </div>
+</dialog>

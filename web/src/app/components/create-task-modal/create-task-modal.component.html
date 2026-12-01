@@ -6,7 +6,7 @@
   aria-labelledby="create-task-modal-title"
   class="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm"
 >
-  <div class="floating-card w-full max-w-xl rounded-2xl p-5">
+  <div class="floating-card max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-2xl p-5 lemon-scrollbar">
     <header class="flex items-center justify-between border-b border-tile-border pb-3">
       <h2 id="create-task-modal-title" class="text-sm font-bold text-text-main">
         Новая карточка на доске
@@ -47,11 +47,9 @@
         <label class="block">
           <span class="text-text-secondary">Колонка</span>
           <select [(ngModel)]="status" name="status" class="mt-1 w-full rounded-lg border border-control-border bg-control px-2 py-1.5 text-text-main">
-            <option value="BACKLOG">Бэклог</option>
-            <option value="TODO">К выполнению</option>
-            <option value="IN_PROGRESS">В работе</option>
-            <option value="IN_REVIEW">На проверке</option>
-            <option value="DONE">Готово</option>
+            @for (col of effectiveColumns(); track col.id) {
+              <option [value]="col.id">{{ col.title }}</option>
+            }
           </select>
         </label>
         <label class="block">
@@ -76,18 +74,31 @@
       </div>
 
       <div>
-        <span class="text-text-secondary">Исполнители (герои)</span>
-        <div class="mt-1.5 flex flex-wrap gap-1.5">
-          @for (acc of accounts(); track acc.id) {
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-text-secondary">Исполнители (герои · {{ accounts().length }})</span>
+          <input
+            type="text"
+            [ngModel]="heroSearchQuery()"
+            (ngModelChange)="heroSearchQuery.set($event)"
+            name="heroSearch"
+            placeholder="Поиск героя..."
+            class="w-40 rounded-lg border border-control-border bg-control px-2 py-0.5 text-[11px] text-text-main placeholder:text-text-muted focus:border-primary focus:outline-none"
+          />
+        </div>
+        <div class="mt-1.5 flex max-h-36 flex-wrap gap-1.5 overflow-y-auto pr-1 lemon-scrollbar">
+          @for (acc of filteredAccounts(); track acc.id) {
             <button
               type="button"
               (click)="togglePerformer(acc.id)"
-              class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition"
+              class="inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-semibold transition"
               [class]="selectedActorIds.includes(acc.id) ? 'border-primary bg-primary-container text-primary' : 'border-control-border bg-control text-text-secondary hover:text-text-main'"
             >
-              <span class="inline-flex h-4 w-4 items-center justify-center rounded-full border border-current text-[8px] font-bold">
-                {{ acc.displayName.slice(0, 2).toUpperCase() }}
-              </span>
+              <lemon-actor-avatar
+                [avatar]="avatarIconFor(acc)"
+                [imageUrl]="avatarImageFor(acc)"
+                [displayName]="acc.displayName"
+                containerClass="h-4 w-4 rounded-full"
+              />
               {{ acc.displayName }}
             </button>
           }
@@ -104,10 +115,23 @@
             class="mt-1 w-full rounded-lg border border-control-border bg-control px-2.5 py-1.5 text-text-main placeholder:text-text-muted"
           />
         </label>
-        <label class="flex items-center gap-2 text-[11px] text-text-secondary">
-          <input type="checkbox" [(ngModel)]="firstTodoReactive" name="firstTodoReactive" />
-          <span>⚡ Реактивный авто-триггер (lemon-core)</span>
-        </label>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <label class="flex items-center gap-2 text-[11px] text-text-secondary">
+            <input type="checkbox" [(ngModel)]="firstTodoReactive" name="firstTodoReactive" />
+            <span>⚡ Реактивный авто-триггер (lemon-core)</span>
+          </label>
+          <lemon-themed-select
+            [options]="todoAssigneeOptions()"
+            [value]="firstTodoAssigneeId"
+            [searchable]="true"
+            [compact]="true"
+            placement="up"
+            align="right"
+            panelWidthClass="w-64"
+            placeholder="Герой на пункт"
+            (valueChange)="firstTodoAssigneeId = $event || ''"
+          />
+        </div>
         @if (firstTodoReactive) {
           <select [(ngModel)]="firstTodoTrigger" name="firstTodoTrigger" class="w-full rounded-lg border border-control-border bg-control px-2 py-1 text-[11px] text-text-main">
             <option value="FLOW_EVENT">FLOW_EVENT</option>

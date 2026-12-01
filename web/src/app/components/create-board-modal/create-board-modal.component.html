@@ -1,40 +1,350 @@
-<div
-  appModalOverlay
+<dialog
+  lemonNativeDialog
   (dismissed)="close()"
-  role="dialog"
-  aria-modal="true"
   aria-labelledby="create-board-modal-title"
-  class="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm"
+  data-test-id="create-board-modal"
+  class="lemon-native-dialog w-full max-w-md"
 >
-  <div class="floating-card w-full max-w-md rounded-2xl p-5">
-    <header class="flex items-center justify-between border-b border-tile-border pb-3">
-      <h2 id="create-board-modal-title" class="text-sm font-bold text-text-main">Новая доска задач</h2>
-      <button type="button" (click)="close()" aria-label="Закрыть" class="rounded-lg px-2 py-1 text-xs text-text-muted hover:bg-control-hover hover:text-text-main">
+  <div class="floating-card flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-2xl text-text-main">
+    <header class="flex items-center justify-between border-b border-tile-border bg-tile-subtle/70 px-5 py-3">
+      <h1 id="create-board-modal-title" class="text-sm font-bold text-text-main">Новая доска задач</h1>
+      <button
+        type="button"
+        (click)="close()"
+        aria-label="Закрыть"
+        class="rounded-lg px-2 py-1 text-xs text-text-muted transition hover:bg-control-hover hover:text-text-main"
+      >
         ✕
       </button>
     </header>
 
-    <form (ngSubmit)="submit()" class="mt-4 space-y-3 text-xs">
-      <label class="block">
-        <span class="text-text-secondary">Название доски</span>
-        <input [(ngModel)]="title" name="title" required placeholder="Например: Core Flows Sprint" class="mt-1 w-full rounded-lg border border-control-border bg-control px-3 py-2 text-text-main placeholder:text-text-muted" />
-      </label>
-      <label class="block">
-        <span class="text-text-secondary">Префикс ключей (напр. CF)</span>
-        <input [(ngModel)]="keyPrefix" name="keyPrefix" maxlength="5" placeholder="LT" class="mt-1 w-full rounded-lg border border-control-border bg-control px-3 py-2 uppercase text-text-main" />
-      </label>
-      <label class="block">
-        <span class="text-text-secondary">Описание</span>
-        <textarea [(ngModel)]="description" name="description" rows="2" class="mt-1 w-full rounded-lg border border-control-border bg-control px-3 py-2 text-text-main"></textarea>
-      </label>
-      <label class="block">
-        <span class="text-text-secondary">TimeLines Board ID (для шаринга)</span>
-        <input [(ngModel)]="timelineBoardId" name="timelineBoardId" class="mt-1 w-full rounded-lg border border-control-border bg-control px-3 py-2 text-text-main" />
-      </label>
-      <footer class="flex justify-end gap-2 border-t border-tile-border pt-3">
-        <button type="button" (click)="close()" class="rounded-lg border border-control-border bg-control px-3 py-1.5 font-semibold text-text-secondary hover:bg-control-hover hover:text-text-main">Отмена</button>
-        <button type="submit" [disabled]="!title.trim()" class="rounded-lg bg-primary px-4 py-1.5 font-bold text-on-primary hover:opacity-90 disabled:opacity-40">Создать</button>
+    <form (ngSubmit)="submit()" class="flex min-h-0 flex-1 flex-col">
+      <div class="flex-1 space-y-3.5 overflow-y-auto p-5 text-xs lemon-scrollbar">
+        <!-- Trello-style Mini Board Preview Stage -->
+        <div
+          data-test-id="create-board-theme-preview"
+          class="relative isolate mx-auto flex h-[132px] w-[224px] flex-col overflow-hidden rounded-xl border border-tile-border bg-platform px-2.5 pb-2.5 pt-2 shadow-md"
+        >
+          <lemon-board-background-layer [config]="selectedBackground()" />
+
+          <!-- Mini Top Brand Emblem -->
+          <div class="relative z-10 mb-1.5 flex justify-center" aria-hidden="true">
+            <span class="inline-flex h-4 w-4 items-center justify-center rounded-[4px] bg-white/90 text-[10px] shadow-xs">
+              <svg class="h-3 w-3 text-slate-800" viewBox="0 0 16 16" fill="currentColor">
+                <rect x="2.5" y="2.5" width="4.5" height="10" rx="1" />
+                <rect x="9" y="2.5" width="4.5" height="6.5" rx="1" />
+              </svg>
+            </span>
+          </div>
+
+          <!-- Three Mini Kanban Columns Silhouette -->
+          <div class="relative z-10 grid flex-1 grid-cols-3 items-start gap-1.5" aria-hidden="true">
+            <div class="space-y-1 rounded-md bg-white/85 p-1 shadow-xs dark:bg-slate-900/80">
+              <div class="h-1.5 w-6 rounded-xs bg-slate-300 dark:bg-slate-600"></div>
+              <div class="rounded-xs bg-white p-1 shadow-2xs dark:bg-slate-800">
+                <div class="h-1 w-8 rounded-xs bg-slate-300/90 dark:bg-slate-600"></div>
+              </div>
+              <div class="rounded-xs bg-white p-1 shadow-2xs dark:bg-slate-800">
+                <div class="h-1 w-6 rounded-xs bg-slate-300/90 dark:bg-slate-600"></div>
+              </div>
+              <div class="rounded-xs bg-white p-1 shadow-2xs dark:bg-slate-800">
+                <div class="mb-1 h-4 rounded-xs bg-slate-200/80 dark:bg-slate-700/80"></div>
+                <div class="h-1 w-4 rounded-xs bg-slate-300/90 dark:bg-slate-600"></div>
+              </div>
+            </div>
+
+            <div class="space-y-1 rounded-md bg-white/85 p-1 shadow-xs dark:bg-slate-900/80">
+              <div class="h-1.5 w-8 rounded-xs bg-slate-300 dark:bg-slate-600"></div>
+              <div class="rounded-xs bg-white p-1 shadow-2xs dark:bg-slate-800">
+                <div class="h-1 w-5 rounded-xs bg-slate-300/90 dark:bg-slate-600"></div>
+              </div>
+              <div class="space-y-0.5 rounded-xs bg-white p-1 shadow-2xs dark:bg-slate-800">
+                <div class="h-1 w-full rounded-xs bg-slate-300/90 dark:bg-slate-600"></div>
+                <div class="h-1 w-6 rounded-xs bg-slate-200 dark:bg-slate-700"></div>
+              </div>
+            </div>
+
+            <div class="space-y-1 rounded-md bg-white/85 p-1 shadow-xs dark:bg-slate-900/80">
+              <div class="h-1.5 w-5 rounded-xs bg-slate-300 dark:bg-slate-600"></div>
+              <div class="rounded-xs bg-white p-1 shadow-2xs dark:bg-slate-800">
+                <div class="mb-1 h-5 rounded-xs bg-slate-200/80 dark:bg-slate-700/80"></div>
+                <div class="h-1 w-6 rounded-xs bg-slate-300/90 dark:bg-slate-600"></div>
+              </div>
+              <div class="rounded-xs bg-white p-1 shadow-2xs dark:bg-slate-800">
+                <div class="h-1 w-7 rounded-xs bg-slate-300/90 dark:bg-slate-600"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Swatch Strip ("Фон") -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-text-main">Фон</span>
+            <span class="text-[11px] text-text-muted">
+              @if (useProjectTheme()) {
+                Как в проекте ({{ activePattern().shortName }})
+              } @else {
+                {{ activePattern().icon }} {{ activePattern().shortName }} · {{ activeMood().shortName }}
+              }
+            </span>
+          </div>
+
+          <div class="grid grid-cols-6 gap-2" role="radiogroup" aria-label="Выбор фона доски">
+            @for (p of quickPatterns; track p.id) {
+              @let selected = isPatternSelected(p.id);
+              <button
+                type="button"
+                role="radio"
+                [attr.aria-checked]="selected"
+                [attr.aria-label]="p.name"
+                [title]="p.name"
+                [attr.data-test-id]="'create-board-theme-swatch-' + p.id"
+                (click)="selectPattern(p)"
+                class="relative isolate h-9 overflow-hidden rounded-lg border bg-platform transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
+                [class]="
+                  selected
+                    ? 'border-primary ring-2 ring-primary/45'
+                    : 'border-tile-border hover:border-primary/60'
+                "
+              >
+                <lemon-board-background-layer [config]="swatchConfigFor(p)" [compact]="true" />
+                @if (selected) {
+                  <span
+                    aria-hidden="true"
+                    class="relative z-10 inline-flex h-5 w-5 items-center justify-center rounded-full bg-white/95 text-[11px] font-black text-slate-900 shadow-sm"
+                  >
+                    ✓
+                  </span>
+                }
+              </button>
+            }
+
+            <!-- "..." More Themes & Customization Button -->
+            <button
+              type="button"
+              data-test-id="create-board-more-themes-btn"
+              [attr.aria-expanded]="showMoreThemes()"
+              (click)="showMoreThemes.set(!showMoreThemes())"
+              title="Все темы, текстуры и атмосфера"
+              aria-label="Ещё фоны и настройки темы"
+              class="inline-flex h-9 items-center justify-center rounded-lg border text-sm font-bold tracking-widest transition"
+              [class]="
+                showMoreThemes()
+                  ? 'border-primary bg-primary-container text-primary'
+                  : 'border-control-border bg-control text-text-secondary hover:border-control-border-hover hover:bg-control-hover hover:text-text-main'
+              "
+            >
+              •••
+            </button>
+          </div>
+
+          <!-- Expanded Full Theme Picker Drawer -->
+          @if (showMoreThemes()) {
+            <div
+              data-test-id="create-board-more-themes-panel"
+              class="space-y-2.5 rounded-xl border border-tile-border bg-tile-subtle/80 p-3"
+            >
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] font-bold text-text-main">Все темы и горизонты</span>
+                <button
+                  type="button"
+                  (click)="applyProjectTheme()"
+                  class="rounded-md border border-control-border bg-control px-2 py-0.5 text-[10px] font-semibold text-text-secondary transition hover:bg-control-hover hover:text-text-main"
+                >
+                  Как в проекте
+                </button>
+              </div>
+
+              <div class="grid grid-cols-2 gap-1.5">
+                @for (p of allPatterns; track p.id) {
+                  @let selected = isPatternSelected(p.id);
+                  <button
+                    type="button"
+                    [attr.data-test-id]="'create-board-theme-option-' + p.id"
+                    (click)="selectPattern(p)"
+                    class="flex items-center gap-2 rounded-lg border p-1.5 text-left transition"
+                    [class]="
+                      selected
+                        ? 'border-primary bg-primary-container/70 text-primary'
+                        : 'border-tile-border bg-tile text-text-main hover:border-primary/50'
+                    "
+                  >
+                    <span class="relative isolate h-6 w-9 shrink-0 overflow-hidden rounded border border-tile-border/80 bg-platform">
+                      @if (p.id !== 'NONE') {
+                        <lemon-board-background-layer [config]="swatchConfigFor(p)" [compact]="true" />
+                      }
+                    </span>
+                    <span class="min-w-0 flex-1 truncate text-[11px] font-semibold">
+                      {{ p.icon }} {{ p.shortName }}
+                    </span>
+                  </button>
+                }
+              </div>
+
+              <!-- Texture & Lights -->
+              <div class="flex flex-wrap items-center justify-between gap-1.5 border-t border-tile-border/80 pt-2">
+                <div class="flex flex-wrap items-center gap-1">
+                  @for (tex of textures; track tex.id) {
+                    <button
+                      type="button"
+                      (click)="selectTexture(tex.id)"
+                      class="rounded-md border px-2 py-0.5 text-[10px] font-semibold transition"
+                      [class]="
+                        selectedBackground().texture === tex.id
+                          ? 'border-primary bg-primary text-on-primary'
+                          : 'border-control-border bg-control text-text-secondary hover:text-text-main'
+                      "
+                    >
+                      {{ tex.label }}
+                    </button>
+                  }
+                </div>
+                <button
+                  type="button"
+                  (click)="toggleLights()"
+                  class="rounded-full border px-2 py-0.5 text-[10px] font-bold transition"
+                  [class]="
+                    selectedBackground().lightsEnabled
+                      ? 'border-warning/45 bg-warning/15 text-warning'
+                      : 'border-control-border bg-control text-text-secondary'
+                  "
+                >
+                  {{ selectedBackground().lightsEnabled ? '✨ Огни' : 'Без огней' }}
+                </button>
+              </div>
+
+              <!-- Sky Moods -->
+              <div class="flex flex-wrap items-center gap-1">
+                @for (m of moods; track m.id) {
+                  <button
+                    type="button"
+                    (click)="selectMood(m.id)"
+                    class="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold transition"
+                    [class]="
+                      selectedBackground().moodId === m.id
+                        ? 'border-primary bg-primary-container text-primary'
+                        : 'border-tile-border bg-tile text-text-secondary hover:text-text-main'
+                    "
+                  >
+                    <span>{{ m.icon }}</span>
+                    <span>{{ m.shortName }}</span>
+                  </button>
+                }
+              </div>
+            </div>
+          }
+        </div>
+
+        <label class="block">
+          <span class="text-text-secondary">Название доски</span>
+          <input
+            [(ngModel)]="title"
+            name="title"
+            required
+            autofocus
+            data-test-id="create-board-title-input"
+            placeholder="Например: Core Flows Sprint"
+            class="mt-1 w-full rounded-lg border border-control-border bg-control px-3 py-2 text-text-main placeholder:text-text-muted focus:border-primary focus:outline-none"
+          />
+        </label>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <label class="block">
+            <span class="text-text-secondary">Префикс ключей (напр. CF)</span>
+            <input
+              [(ngModel)]="keyPrefix"
+              name="keyPrefix"
+              maxlength="5"
+              placeholder="LT"
+              class="mt-1 w-full rounded-lg border border-control-border bg-control px-3 py-2 uppercase text-text-main focus:border-primary focus:outline-none"
+            />
+          </label>
+          <label class="block">
+            <span class="text-text-secondary">TimeLines Board ID</span>
+            <input
+              [(ngModel)]="timelineBoardId"
+              name="timelineBoardId"
+              class="mt-1 w-full rounded-lg border border-control-border bg-control px-3 py-2 text-text-main focus:border-primary focus:outline-none"
+            />
+          </label>
+        </div>
+
+        <label class="block">
+          <span class="text-text-secondary">Описание</span>
+          <textarea
+            [(ngModel)]="description"
+            name="description"
+            rows="2"
+            class="mt-1 w-full rounded-lg border border-control-border bg-control px-3 py-2 text-text-main focus:border-primary focus:outline-none"
+          ></textarea>
+        </label>
+
+        <!-- Configurable Initial Tasklists -->
+        <div class="space-y-1.5 rounded-xl border border-tile-border bg-tile-subtle/70 p-3">
+          <div class="flex items-center justify-between">
+            <span class="font-semibold text-text-secondary">Списки задач ({{ columns().length }})</span>
+          </div>
+          <div class="max-h-32 space-y-1.5 overflow-y-auto pr-0.5 lemon-scrollbar">
+            @for (col of columns(); track col.id; let idx = $index) {
+              <div class="flex items-center gap-1.5">
+                <input
+                  type="text"
+                  [ngModel]="col.title"
+                  (ngModelChange)="updateColumnTitle(idx, $event)"
+                  [name]="'col_' + col.id"
+                  class="min-w-0 flex-1 rounded-lg border border-control-border bg-control px-2.5 py-1 text-text-main"
+                />
+                <button
+                  type="button"
+                  (click)="removeColumn(idx)"
+                  [disabled]="columns().length <= 1"
+                  aria-label="Удалить список"
+                  class="shrink-0 rounded-md px-1.5 py-1 text-text-muted hover:bg-danger/15 hover:text-danger disabled:opacity-30"
+                >
+                  ✕
+                </button>
+              </div>
+            }
+          </div>
+          <div class="flex items-center gap-1.5 pt-1">
+            <input
+              type="text"
+              [(ngModel)]="newColumnTitle"
+              name="newColumnTitle"
+              (keydown.enter)="$event.preventDefault(); addColumn()"
+              placeholder="Добавить список..."
+              class="min-w-0 flex-1 rounded-lg border border-control-border bg-control px-2.5 py-1 text-text-main placeholder:text-text-muted"
+            />
+            <button
+              type="button"
+              (click)="addColumn()"
+              [disabled]="!newColumnTitle.trim()"
+              class="shrink-0 rounded-lg border border-primary-border bg-primary-container px-2.5 py-1 text-[11px] font-semibold text-primary disabled:opacity-40"
+            >
+              + Список
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <footer class="flex justify-end gap-2 border-t border-tile-border bg-tile-subtle/70 px-5 py-3 text-xs">
+        <button
+          type="button"
+          (click)="close()"
+          class="rounded-lg border border-control-border bg-control px-3 py-1.5 font-semibold text-text-secondary transition hover:bg-control-hover hover:text-text-main"
+        >
+          Отмена
+        </button>
+        <button
+          type="submit"
+          data-test-id="create-board-submit-btn"
+          [disabled]="!title.trim()"
+          class="rounded-lg bg-primary px-4 py-1.5 font-bold text-on-primary transition hover:opacity-90 disabled:opacity-40"
+        >
+          Создать
+        </button>
       </footer>
     </form>
   </div>
-</div>
+</dialog>

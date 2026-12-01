@@ -1,0 +1,175 @@
+<dialog
+  #popupDialog
+  popover="auto"
+  (toggle)="onPopoverToggle($event)"
+  aria-labelledby="task-quick-popup-title"
+  data-test-id="task-quick-popup"
+  class="lemon-task-popup w-[min(28rem,calc(100vw-1.25rem))] rounded-2xl border-0 bg-transparent p-0 text-text-main"
+>
+  <div class="floating-card flex max-h-[min(34rem,calc(100dvh-2rem))] w-full flex-col overflow-hidden rounded-2xl border border-panel-border bg-panel text-text-main shadow-2xl">
+    <header class="flex flex-wrap items-center justify-between gap-2 border-b border-tile-border bg-canvas/85 px-3.5 py-2.5">
+      <div class="min-w-0 flex-1">
+        <div class="flex items-center gap-1.5">
+          <span class="rounded border border-primary-border bg-primary-container px-1.5 py-0.5 font-mono text-[10px] font-bold text-primary">
+            {{ task().key }}
+          </span>
+          <h2 id="task-quick-popup-title" class="truncate text-xs font-bold text-text-main">
+            {{ task().title }}
+          </h2>
+        </div>
+      </div>
+
+      <div class="flex shrink-0 items-center gap-1 text-xs">
+        <button
+          type="button"
+          (click)="openFullTask.emit(task())"
+          class="rounded-lg border border-control-border bg-control px-2 py-1 text-[11px] font-semibold text-primary transition hover:bg-control-hover"
+        >
+          Открыть →
+        </button>
+        <button
+          type="button"
+          (click)="requestClose()"
+          aria-label="Закрыть"
+          class="rounded-lg px-1.5 py-1 text-text-muted transition hover:bg-control-hover hover:text-text-main"
+        >
+          ✕
+        </button>
+      </div>
+    </header>
+
+    <!-- Popup Tabs -->
+    <div class="flex items-center gap-1.5 border-b border-tile-border bg-tile-subtle/60 px-3.5 py-1.5 text-[11px]">
+      <button
+        type="button"
+        data-test-id="quick-popup-tab-comments"
+        (click)="activeTab.set('COMMENTS')"
+        class="rounded-lg border px-2 py-1 font-semibold transition"
+        [class]="
+          activeTab() === 'COMMENTS'
+            ? 'border-primary-border bg-primary-container text-primary'
+            : 'border-transparent text-text-secondary hover:bg-control-hover hover:text-text-main'
+        "
+      >
+        💬 Комментарии ({{ effectiveCommentsCount() }})
+      </button>
+      <button
+        type="button"
+        data-test-id="quick-popup-tab-links"
+        (click)="activeTab.set('LINKS')"
+        class="rounded-lg border px-2 py-1 font-semibold transition"
+        [class]="
+          activeTab() === 'LINKS'
+            ? 'border-primary-border bg-primary-container text-primary'
+            : 'border-transparent text-text-secondary hover:bg-control-hover hover:text-text-main'
+        "
+      >
+        🔗 Связанные задачи ({{ effectiveLinks().length }})
+      </button>
+    </div>
+
+    <div class="flex-1 overflow-y-auto p-3.5 lemon-scrollbar">
+      @if (loadError(); as err) {
+        <div class="mb-3 rounded-xl border border-danger/40 bg-danger/10 px-3 py-2 text-xs text-danger">
+          {{ err }}
+        </div>
+      }
+
+      @if (activeTab() === 'COMMENTS') {
+        @if (loadingDetail() && !detail()) {
+          <div class="rounded-xl border border-tile-border bg-tile-subtle/70 p-5 text-center text-xs text-text-muted">
+            Загрузка комментариев...
+          </div>
+        } @else {
+          <lemon-task-comments
+            [comments]="effectiveComments()"
+            [activeAccount]="activeAccount()"
+            (commentSubmitted)="onCommentSubmitted($event)"
+            (likeToggled)="onCommentLiked($event)"
+            (pinToggled)="onCommentPinned($event)"
+            (commentDeleted)="onCommentDeleted($event)"
+          />
+        }
+      } @else {
+        <div class="space-y-3 text-xs">
+          @if (effectiveLinks().length > 0) {
+            <div class="space-y-1.5">
+              @for (l of effectiveLinks(); track l.id) {
+                <div class="flex items-center justify-between gap-2 rounded-xl border border-tile-border bg-tile px-3 py-2 shadow-sm">
+                  <button
+                    type="button"
+                    (click)="openLinkedTask.emit(l.peerTask?.key || l.peerTask?.id || l.targetTaskId)"
+                    class="min-w-0 flex-1 text-left transition hover:text-primary"
+                  >
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <span class="rounded border border-primary-border/60 bg-primary-container/60 px-1.5 py-0.5 font-mono text-[10px] font-bold text-primary">
+                        {{ l.linkType }}
+                      </span>
+                      @if (l.peerTask?.key) {
+                        <span class="font-mono text-[11px] font-bold text-text-main">{{ l.peerTask?.key }}</span>
+                      }
+                      @if (l.peerTask?.status) {
+                        <span class="rounded border border-tile-border bg-tile-subtle px-1.5 py-0.5 text-[10px] text-text-muted">
+                          {{ l.peerTask?.status }}
+                        </span>
+                      }
+                    </div>
+                    <div class="mt-1 truncate text-xs font-semibold text-text-main">
+                      {{ l.peerTask?.title || l.targetTaskId }}
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    (click)="onRemoveLink(l.id)"
+                    aria-label="Удалить связь"
+                    title="Удалить связь"
+                    class="shrink-0 rounded-md px-1.5 py-1 text-text-muted transition hover:bg-danger/15 hover:text-danger"
+                  >
+                    ✕
+                  </button>
+                </div>
+              }
+            </div>
+          } @else {
+            <p class="rounded-xl border border-dashed border-tile-border bg-tile-subtle/60 p-4 text-center text-text-muted">
+              Связанных задач пока нет.
+            </p>
+          }
+
+          @if (linkableTaskOptions().length > 0) {
+            <div class="space-y-2 rounded-xl border border-tile-border bg-tile-subtle/70 p-3">
+              <div class="text-[11px] font-semibold text-text-secondary">Привязать задачу</div>
+              <div class="flex flex-wrap items-center gap-2">
+                <select
+                  [(ngModel)]="linkType"
+                  aria-label="Тип связи"
+                  class="shrink-0 rounded-lg border border-control-border bg-control px-2 py-1.5 text-[11px] text-text-main"
+                >
+                  @for (opt of linkTypeOptions; track opt.value) {
+                    <option [value]="opt.value">{{ opt.label }}</option>
+                  }
+                </select>
+                <div class="min-w-0 flex-1">
+                  <lemon-themed-select
+                    class="block w-full min-w-0"
+                    [options]="linkableTaskOptions()"
+                    [value]="linkTargetId || null"
+                    [searchable]="true"
+                    [compact]="true"
+                    placeholder="Выбрать задачу для связи..."
+                    searchPlaceholder="Найти задачу по ключу или названию..."
+                    align="right"
+                    panelWidthClass="w-80"
+                    triggerClass="ls-trig--sm w-full justify-between"
+                    ariaLabel="Привязать задачу"
+                    (valueChange)="onAddLink($event)"
+                  />
+                </div>
+              </div>
+            </div>
+          }
+        </div>
+      }
+    </div>
+  </div>
+</dialog>
