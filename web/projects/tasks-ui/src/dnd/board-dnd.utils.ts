@@ -1,0 +1,366 @@
+import { TaskBoardColumn, TaskReorderItem, TaskView } from '@lemon/tasks-sdk';
+
+export const DEFAULT_CARD_HEIGHT = 120;
+export const DEFAULT_CARD_GAP_PX = 10; // matches Tailwind `gap-2.5`
+export const SLOT_HYSTERESIS_PX = 6; // ±6px boundary hysteresis from lemon-feed
+export const DROP_ANIMATION_MS = 165;
+export const DND_EASING = 'cubic-bezier(0.22, 1, 0.36, 1)';
+export const DND_OVERLAY_TILT_DEG = 3.2;
+export const POINTER_ACTIVATION_DISTANCE_PX = 5;
+export const TOUCH_ACTIVATION_DELAY_MS = 180;
+export const TOUCH_ACTIVATION_TOLERANCE_PX = 6;
+
+export type DraftContainers = Record<string, string[]>;
+
+export interface CrossInsertTarget {
+  containerId: string;
+  index: number;
+}
+
+export interface CachedItemRect {
+  id: string;
+  top: number;
+  bottom: number;
+  height: number;
+  offsetTop?: number;
+}
+
+export interface CachedContainerRect {
+  id: string;
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+  width: number;
+  height: number;
+  initialScrollTop: number;
+}
+
+export function arrayMove<T>(array: readonly T[], from: number, to: number): T[] {
+  if (from === to || from < 0 || to < 0 || from >= array.length || to >= array.length) {
+    return [...array];
+  }
+  const next = [...array];
+  const [moved] = next.splice(from, 1);
+  next.splice(to, 0, moved);
+  return next;
+}
+
+/**
+ * Builds the containerId -> itemIds snapshot once at dragStart.
+ * All visible items stay in their origin containers during drag so zero DOM nodes
+ * are mounted or unmounted mid-drag (0.00px origin list size shift).
+ */
+export function buildInitialDraftContainers<T>(
+  items: readonly T[],
+  containerIds: readonly string[],
+  getContainerId: (item: T) => string,
+  getItemId: (item: T) => string,
+): DraftContainers {
+  const containers: DraftContainers = {};
+  for (const cid of containerIds) {
+    containers[cid] = [];
+  }
+  for (const item of items) {
+    const cid = getContainerId(item);
+    if (!containers[cid]) {
+      containers[cid] = [];
+    }
+    containers[cid].push(getItemId(item));
+  }
+  return containers;
+}
+
+export function findContainerOfId(containers: DraftContainers, id: string): string | null {
+  if (id in containers) return id;
+  for (const containerId of Object.keys(containers)) {
+    if (containers[containerId].includes(id)) {
+      return containerId;
+    }
+  }
+  return null;
+}
+
+/**
+ * Resolves the hovered container using the floating card's visual center `(cx, cy)`
+ * against live container DOM rects (with generous horizontal/vertical tolerance so
+ * grabbing a card near its edge never blocks reaching slot 0 or slot N).
+ */
+export function findTargetContainer(
+  cx: number,
+  cy: number,
+  containerNodes: ReadonlyMap<string, HTMLElement>,
+  containerIds: readonly string[],
+): string | null {
+  let matched: string | null = null;
+  let nearestEdge: string | null = null;
+  let nearestEdgeDist = 48;
+
+  for (const cid of containerIds) {
+    const el = containerNodes.get(cid);
+    if (!el) continue;
+    const rect = el.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) continue;
+
+    if (cx >= rect.left - 24 && cx <= rect.right + 24 && cy >= rect.top - 12 && cy <= rect.bottom + 12) {
+      matched = cid;
+      break;
+    }
+
+    if (cx >= rect.left - 32 && cx <= rect.right + 32) {
+      const vDist = cy < rect.top ? rect.top - cy : cy > rect.bottom ? cy - rect.bottom : 0;
+      if (vDist < nearestEdgeDist) {
+        nearestEdgeDist = vDist;
+        nearestEdge = cid;
+      }
+    }
+  }
+
+  return matched ?? nearestEdge;
+}
+
+/**
+ * Zero-layout-read container hit-test using pre-drag cached rects adjusted by live
+ * horizontal board scroll delta.
+ */
+export function findTargetContainerCached(
+  cx: number,
+  cy: number,
+  cachedContainers: ReadonlyMap<string, CachedContainerRect>,
+  containerIds: readonly string[],
+  boardScrollDeltaX: number,
+): string | null {
+  let matched: string | null = null;
+  let nearestEdge: string | null = null;
+  let nearestEdgeDist = 48;
+
+  for (const cid of containerIds) {
+    const rect = cachedContainers.get(cid);
+    if (!rect || rect.width <= 0 || rect.height <= 0) continue;
+
+    const left = rect.left - boardScrollDeltaX;
+    const right = rect.right - boardScrollDeltaX;
+
+    if (cx >= left - 24 && cx <= right + 24 && cy >= rect.top - 12 && cy <= rect.bottom + 12) {
+      matched = cid;
+      break;
+    }
+
+    if (cx >= left - 32 && cx <= right + 32) {
+      const vDist = cy < rect.top ? rect.top - cy : cy > rect.bottom ? cy - rect.bottom : 0;
+      if (vDist < nearestEdgeDist) {
+        nearestEdgeDist = vDist;
+        nearestEdge = cid;
+      }
+    }
+  }
+
+  return matched ?? nearestEdge;
+}
+
+/**
+ * Zero-layout-read cross-container insertion index using pre-drag cached item rects
+ * adjusted by live container scroll delta (`±6px` hysteresis).
+ */
+export function computeCrossInsertIndexCached(
+  cardCenterY: number,
+  dstItems: readonly string[],
+  cachedItems: ReadonlyMap<string, CachedItemRect>,
+  scrollDeltaY: number,
+  activeHeight: number,
+  gapPx: number,
+  prevIdx: number | null,
+  containerRect?: CachedContainerRect | null,
+): number {
+  if (dstItems.length === 0) return 0;
+
+  let nextIndex = 0;
+  let measuredAny = false;
+
+  for (let i = 0; i < dstItems.length; i++) {
+    const rect = cachedItems.get(dstItems[i]);
+    if (!rect || rect.height <= 0) continue;
+    measuredAny = true;
+
+    const liveTop = rect.top - scrollDeltaY;
+    const baseBoundaryY = liveTop + (rect.height + activeHeight + gapPx) / 2;
+    const thresholdY =
+      prevIdx === null
+        ? baseBoundaryY
+        : prevIdx <= i
+          ? baseBoundaryY + SLOT_HYSTERESIS_PX
+          : baseBoundaryY - SLOT_HYSTERESIS_PX;
+
+    if (cardCenterY > thresholdY) {
+      nextIndex = i + 1;
+    } else {
+      break;
+    }
+  }
+
+  if (!measuredAny && containerRect) {
+    const midContainerY = containerRect.top + containerRect.height / 2;
+    nextIndex = cardCenterY <= midContainerY ? 0 : dstItems.length;
+  }
+
+  return nextIndex;
+}
+
+/**
+ * Computes proximity-scaled auto-scroll velocity (px/sec) when a pointer enters
+ * or passes beyond a scrollable container's start/end edge zone.
+ */
+export function computeEdgeScrollVelocity(
+  pointerPos: number,
+  rectStart: number,
+  rectEnd: number,
+  edgeZonePx: number,
+  maxSpeedPxPerSec: number,
+): number {
+  const span = rectEnd - rectStart;
+  if (span <= 0) return 0;
+  const zone = Math.min(edgeZonePx, span / 3);
+  if (zone <= 0) return 0;
+
+  if (pointerPos < rectStart + zone) {
+    const depth = Math.min(1.5, (rectStart + zone - pointerPos) / zone);
+    return -maxSpeedPxPerSec * Math.min(1, depth * depth * 0.75 + depth * 0.25);
+  }
+  if (pointerPos > rectEnd - zone) {
+    const depth = Math.min(1.5, (pointerPos - (rectEnd - zone)) / zone);
+    return maxSpeedPxPerSec * Math.min(1, depth * depth * 0.75 + depth * 0.25);
+  }
+  return 0;
+}
+
+/**
+ * Evaluates cross-container insertion index using the floating card's visual center
+ * (`cardCenterY`) against symmetric slot-to-card midpoints with `±6px` hysteresis.
+ */
+export function computeCrossInsertIndex(
+  cardCenterY: number,
+  dstItems: readonly string[],
+  itemNodes: ReadonlyMap<string, HTMLElement>,
+  activeHeight: number,
+  gapPx: number,
+  prevIdx: number | null,
+  containerEl?: HTMLElement | null,
+): number {
+  if (dstItems.length === 0) return 0;
+
+  let nextIndex = 0;
+  let measuredAny = false;
+
+  for (let i = 0; i < dstItems.length; i++) {
+    const node = itemNodes.get(dstItems[i]);
+    const rect = node ? node.getBoundingClientRect() : null;
+    if (!rect || rect.height <= 0) continue;
+    measuredAny = true;
+
+    const baseBoundaryY = rect.top + (rect.height + activeHeight + gapPx) / 2;
+    const thresholdY =
+      prevIdx === null
+        ? baseBoundaryY
+        : prevIdx <= i
+          ? baseBoundaryY + SLOT_HYSTERESIS_PX
+          : baseBoundaryY - SLOT_HYSTERESIS_PX;
+
+    if (cardCenterY > thresholdY) {
+      nextIndex = i + 1;
+    } else {
+      break;
+    }
+  }
+
+  if (!measuredAny && containerEl) {
+    const cRect = containerEl.getBoundingClientRect();
+    const midContainerY = cRect.top + cRect.height / 2;
+    nextIndex = cardCenterY <= midContainerY ? 0 : dstItems.length;
+  }
+
+  return nextIndex;
+}
+
+/**
+ * Evaluates intra-container target index using pre-drag cached rects (adjusted by live
+ * container scroll delta) and `±6px` hysteresis, avoiding layout reads and transform feedback loops.
+ */
+export function computeIntraInsertIndex(
+  cardCenterY: number,
+  items: readonly string[],
+  activeId: string,
+  cachedRects: ReadonlyMap<string, CachedItemRect>,
+  scrollDeltaY: number,
+  prevIdx: number | null,
+): number {
+  const originIndex = items.indexOf(activeId);
+  if (originIndex === -1 || items.length <= 1) return Math.max(0, originIndex);
+
+  const effectivePrev = prevIdx ?? originIndex;
+  let target = originIndex;
+
+  // Check downward slots (originIndex + 1 .. items.length - 1)
+  for (let i = originIndex + 1; i < items.length; i++) {
+    const r = cachedRects.get(items[i]);
+    if (!r) continue;
+    const midpoint = r.top - scrollDeltaY + r.height / 2;
+    const thresholdY =
+      effectivePrev < i ? midpoint + SLOT_HYSTERESIS_PX : midpoint - SLOT_HYSTERESIS_PX;
+    if (cardCenterY > thresholdY) {
+      target = i;
+    } else {
+      break;
+    }
+  }
+
+  // If not moved down, check upward slots (originIndex - 1 .. 0)
+  if (target === originIndex) {
+    for (let i = originIndex - 1; i >= 0; i--) {
+      const r = cachedRects.get(items[i]);
+      if (!r) continue;
+      const midpoint = r.top - scrollDeltaY + r.height / 2;
+      const thresholdY =
+        effectivePrev <= i ? midpoint + SLOT_HYSTERESIS_PX : midpoint - SLOT_HYSTERESIS_PX;
+      if (cardCenterY < thresholdY) {
+        target = i;
+      } else {
+        break;
+      }
+    }
+  }
+
+  return Math.max(0, Math.min(items.length - 1, target));
+}
+
+/**
+ * Computes atomic `TaskReorderItem[]` updates from finalized column drafts,
+ * preserving any tasks currently hidden by search or performer filters.
+ */
+export function computeBoardReorderUpdates(
+  finalDraft: DraftContainers,
+  columns: readonly TaskBoardColumn[],
+  allBoardTasks: readonly TaskView[],
+  visibleManagedIds: ReadonlySet<string>,
+): TaskReorderItem[] {
+  const updates: TaskReorderItem[] = [];
+  const columnIds = new Set(columns.map((c) => c.id));
+
+  for (const [status, visibleIds] of Object.entries(finalDraft)) {
+    if (!columnIds.has(status)) continue;
+
+    const hiddenInColumn = allBoardTasks.filter(
+      (t) => t.status === status && !visibleManagedIds.has(t.id),
+    );
+
+    const fullIds = [...visibleIds, ...hiddenInColumn.map((t) => t.id)];
+    fullIds.forEach((id, idx) => {
+      updates.push({
+        id,
+        status,
+        position: idx * 10,
+      });
+    });
+  }
+
+  return updates;
+}

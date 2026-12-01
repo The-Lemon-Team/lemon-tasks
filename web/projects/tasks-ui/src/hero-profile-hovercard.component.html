@@ -1,0 +1,112 @@
+<div
+  #popoverEl
+  [id]="cardId()"
+  role="tooltip"
+  data-test-id="hero-profile-hovercard"
+  (pointerenter)="onCardPointerEnter()"
+  (pointerleave)="onCardPointerLeave()"
+  (focusin)="onCardFocusIn()"
+  (focusout)="onCardFocusOut($event)"
+  class="lemon-hero-hovercard w-72 max-w-[calc(100vw-1.25rem)] rounded-2xl border border-panel-border bg-panel/98 p-3.5 text-xs text-text-main shadow-2xl"
+>
+  @if (profile(); as hero) {
+    <div class="flex items-start gap-3">
+      <lemon-actor-avatar
+        [avatar]="hero.avatarIcon"
+        [imageUrl]="hero.avatarImageUrl"
+        [displayName]="hero.displayName"
+        containerClass="h-12 w-12 rounded-full border-2 border-primary/50 shadow-sm"
+      />
+      <div class="min-w-0 flex-1">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <h4 class="truncate text-sm font-extrabold text-text-main">{{ hero.displayName }}</h4>
+          @if (hero.taskRole) {
+            <span class="rounded border border-primary-border bg-primary-container px-1.5 py-0.5 font-mono text-[9px] font-bold text-primary">
+              {{ hero.taskRole }}
+            </span>
+          }
+        </div>
+        <div class="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10px] text-text-muted">
+          <span class="font-mono">{{ '@' + hero.handle }}</span>
+          @if (towerMeta(); as tm) {
+            <span class="rounded-full border px-1.5 py-0 font-mono text-[9px] font-bold" [class]="tm.badgeClass">
+              {{ tm.icon }} {{ tm.label }}
+            </span>
+          }
+        </div>
+        @if (hero.title || hero.engineeringRole) {
+          <p class="mt-1 line-clamp-2 text-[11px] font-medium leading-snug text-text-secondary">
+            {{ hero.title || hero.engineeringRole }}
+          </p>
+        }
+      </div>
+    </div>
+
+    @if (hero.quote) {
+      <blockquote class="mt-2.5 rounded-xl border border-tile-border/80 bg-tile-subtle/80 px-2.5 py-1.5 text-[11px] italic leading-snug text-text-secondary">
+        «{{ hero.quote }}»
+      </blockquote>
+    }
+
+    @if (hero.traits; as tr) {
+      <div class="mt-2.5 grid grid-cols-3 gap-1.5 text-[10px]">
+        <div class="rounded-lg border border-tile-border/70 bg-tile px-2 py-1">
+          <div class="flex items-center justify-between text-text-muted">
+            <span>Харизма</span>
+            <span class="font-mono font-bold text-text-main">{{ tr.charisma }}</span>
+          </div>
+          <div class="mt-1 h-1 overflow-hidden rounded-full bg-tile-muted">
+            <div class="h-full rounded-full bg-amber-500" [style.width.%]="tr.charisma"></div>
+          </div>
+        </div>
+        <div class="rounded-lg border border-tile-border/70 bg-tile px-2 py-1">
+          <div class="flex items-center justify-between text-text-muted">
+            <span>Аналит.</span>
+            <span class="font-mono font-bold text-text-main">{{ tr.analytical }}</span>
+          </div>
+          <div class="mt-1 h-1 overflow-hidden rounded-full bg-tile-muted">
+            <div class="h-full rounded-full bg-info" [style.width.%]="tr.analytical"></div>
+          </div>
+        </div>
+        <div class="rounded-lg border border-tile-border/70 bg-tile px-2 py-1">
+          <div class="flex items-center justify-between text-text-muted">
+            <span>Бунт</span>
+            <span class="font-mono font-bold text-text-main">{{ tr.rebelVersus }}</span>
+          </div>
+          <div class="mt-1 h-1 overflow-hidden rounded-full bg-tile-muted">
+            <div class="h-full rounded-full bg-rose-500" [style.width.%]="tr.rebelVersus"></div>
+          </div>
+        </div>
+      </div>
+    }
+
+    @if (hero.affinities.length > 0) {
+      <div class="mt-2 flex flex-wrap gap-1">
+        @for (tag of hero.affinities; track tag) {
+          <span class="rounded-full border border-tile-border bg-tile-subtle px-2 py-0.5 text-[10px] text-text-secondary">
+            #{{ tag }}
+          </span>
+        }
+      </div>
+    }
+
+    <footer class="mt-2.5 flex items-center gap-1.5 border-t border-tile-border pt-2 text-[11px]">
+      <button
+        type="button"
+        data-test-id="hero-hovercard-diary-btn"
+        (click)="openHeroDiary.emit(hero)"
+        class="flex-1 rounded-lg border border-primary-border bg-primary-container px-2 py-1 font-semibold text-primary transition hover:opacity-90"
+      >
+        📖 Дневник героя
+      </button>
+      <button
+        type="button"
+        data-test-id="hero-hovercard-filter-btn"
+        (click)="filterByHero.emit(hero)"
+        class="flex-1 rounded-lg border border-control-border bg-control px-2 py-1 font-semibold text-text-main transition hover:bg-control-hover"
+      >
+        🔍 Задачи
+      </button>
+    </footer>
+  }
+</div>

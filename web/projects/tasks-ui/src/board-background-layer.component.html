@@ -1,0 +1,123 @@
+<div
+  aria-hidden="true"
+  [attr.data-board-pattern]="pattern().id"
+  [attr.data-board-texture]="texture().id"
+  [attr.data-board-mood]="mood().id"
+  class="pointer-events-none absolute inset-0 overflow-hidden select-none"
+>
+  @if (active()) {
+    <!-- 1. Atmospheric Sky Mood Gradient -->
+    <div class="absolute inset-0 transition-colors duration-300" [class]="mood().cssClass"></div>
+
+    <!-- 2. CSS Gradient Pattern Texture Overlay -->
+    @if (texture().cssClass) {
+      <div
+        class="absolute inset-0"
+        [class]="texture().cssClass"
+        [class.lemon-board-pattern-pixel]="pattern().id === 'PIXELART_URBAN'"
+      ></div>
+    }
+
+    <!-- 3. Soft Horizon Mist Wash -->
+    <div class="lemon-board-horizon-wash absolute inset-0"></div>
+
+    <!-- 4. Timeline-Inspired Horizon Silhouette SVG -->
+    @if (pattern().frontLayerPath || pattern().backLayerPath) {
+      <div
+        data-test-id="board-background-landscape"
+        class="absolute inset-x-0 bottom-0 overflow-hidden"
+        [class]="compact() ? 'h-9' : 'h-36 sm:h-44'"
+      >
+        <svg
+          viewBox="0 0 1200 140"
+          preserveAspectRatio="none"
+          class="h-full w-full overflow-visible"
+          [attr.shape-rendering]="pattern().id === 'PIXELART_URBAN' ? 'crispEdges' : null"
+          aria-hidden="true"
+        >
+          <defs>
+            <linearGradient [attr.id]="backGradId" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1200" y2="0">
+              <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.13" />
+              <stop offset="35%" stop-color="#38bdf8" stop-opacity="0.13" />
+              <stop offset="70%" stop-color="#a855f7" stop-opacity="0.14" />
+              <stop offset="100%" stop-color="#6366f1" stop-opacity="0.16" />
+            </linearGradient>
+            <linearGradient [attr.id]="midGradId" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1200" y2="0">
+              <stop offset="0%" stop-color="#d97706" stop-opacity="0.15" />
+              <stop offset="35%" stop-color="#0284c7" stop-opacity="0.15" />
+              <stop offset="70%" stop-color="#9333ea" stop-opacity="0.17" />
+              <stop offset="100%" stop-color="#4f46e5" stop-opacity="0.19" />
+            </linearGradient>
+            <linearGradient [attr.id]="frontGradId" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1200" y2="0">
+              <stop offset="0%" stop-color="#64748b" stop-opacity="0.22" />
+              <stop offset="35%" stop-color="#475569" stop-opacity="0.22" />
+              <stop offset="70%" stop-color="#6d28d9" stop-opacity="0.21" />
+              <stop offset="100%" stop-color="#4338ca" stop-opacity="0.25" />
+            </linearGradient>
+            <linearGradient [attr.id]="strokeGradId" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1200" y2="0">
+              <stop offset="0%" stop-color="#fbbf24" stop-opacity="0.38" />
+              <stop offset="35%" stop-color="#38bdf8" stop-opacity="0.36" />
+              <stop offset="70%" stop-color="#c084fc" stop-opacity="0.38" />
+              <stop offset="100%" stop-color="#818cf8" stop-opacity="0.42" />
+            </linearGradient>
+          </defs>
+
+          @if (pattern().backLayerPath) {
+            <path [attr.d]="pattern().backLayerPath" [attr.fill]="'url(#' + backGradId + ')'" />
+          }
+
+          @if (pattern().midLayerPath) {
+            <path [attr.d]="pattern().midLayerPath" [attr.fill]="'url(#' + midGradId + ')'" />
+          }
+
+          @if (pattern().frontLayerPath) {
+            <path
+              [attr.d]="pattern().frontLayerPath"
+              [attr.fill]="'url(#' + frontGradId + ')'"
+              [attr.stroke]="'url(#' + strokeGradId + ')'"
+              stroke-width="1"
+              stroke-linejoin="round"
+            />
+          }
+
+          @if (pattern().accentFillPath) {
+            <path [attr.d]="pattern().accentFillPath" fill="#ffffff" fill-opacity="0.46" />
+          }
+
+          @if (pattern().accentStrokePath) {
+            <path
+              [attr.d]="pattern().accentStrokePath"
+              fill="none"
+              [attr.stroke]="'url(#' + strokeGradId + ')'"
+              stroke-width="1.25"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          }
+
+          @if (config().lightsEnabled && !compact() && pattern().lights.length > 0) {
+            <g data-test-id="board-background-lights">
+              @for (light of pattern().lights; track light.id) {
+                <rect
+                  [attr.x]="light.x"
+                  [attr.y]="light.y"
+                  [attr.width]="light.width"
+                  [attr.height]="light.height"
+                  [attr.rx]="light.rx ?? 1"
+                  [attr.fill]="
+                    light.tone === 'cyan'
+                      ? '#7dd3fc'
+                      : light.tone === 'rose'
+                        ? '#f472b6'
+                        : '#fcd34d'
+                  "
+                  fill-opacity="0.78"
+                />
+              }
+            </g>
+          }
+        </svg>
+      </div>
+    }
+  }
+</div>

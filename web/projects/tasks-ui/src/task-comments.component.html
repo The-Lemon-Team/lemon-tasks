@@ -5,8 +5,14 @@
         Комментарии ({{ comments().length }})
       </h4>
       @if (activeAccount(); as acc) {
-        <span class="rounded-full border border-tile-border bg-tile px-2.5 py-0.5 text-[10px] font-medium text-primary">
-          От имени: {{ acc.displayName }}
+        <span class="inline-flex items-center gap-1.5 rounded-full border border-tile-border bg-tile px-2 py-0.5 text-[10px] font-medium text-primary">
+          <lemon-actor-avatar
+            [avatar]="accountAvatarIcon(acc)"
+            [imageUrl]="accountAvatarImageUrl(acc)"
+            [displayName]="acc.displayName"
+            containerClass="h-4 w-4 rounded-full"
+          />
+          <span>От имени: {{ acc.displayName }}</span>
         </span>
       }
     </div>
@@ -57,9 +63,12 @@
       <div class="rounded-xl border border-tile-border bg-tile p-3 shadow-sm">
         <div class="flex items-start justify-between gap-2">
           <div class="flex items-center gap-2.5">
-            <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 border-primary-border bg-primary-container text-[10px] font-bold text-primary shadow-sm">
-              {{ c.authorName.slice(0, 2).toUpperCase() }}
-            </span>
+            <lemon-actor-avatar
+              [avatar]="commentAvatarIcon(c)"
+              [imageUrl]="commentAvatarImageUrl(c)"
+              [displayName]="c.authorName"
+              containerClass="h-7 w-7 rounded-full border border-tile-border shadow-sm"
+            />
             <div class="flex flex-wrap items-center gap-2">
               <span class="text-xs font-bold text-text-main">{{ c.authorName }}</span>
               <span class="text-[10px] text-text-muted">{{ c.createdAt | date:'dd.MM HH:mm' }}</span>
@@ -148,9 +157,12 @@
               <div class="rounded-lg border border-tile-border/80 bg-tile-subtle p-2.5 text-xs">
                 <div class="flex items-center justify-between gap-2">
                   <div class="flex items-center gap-2">
-                    <span class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-tile-border-hover bg-tile text-[9px] font-bold text-primary">
-                      {{ r.authorName.slice(0, 2).toUpperCase() }}
-                    </span>
+                    <lemon-actor-avatar
+                      [avatar]="commentAvatarIcon(r)"
+                      [imageUrl]="commentAvatarImageUrl(r)"
+                      [displayName]="r.authorName"
+                      containerClass="h-5 w-5 rounded-full border border-tile-border"
+                    />
                     <span class="font-bold text-text-main">{{ r.authorName }}</span>
                     <span class="text-[10px] text-text-muted">{{ r.createdAt | date:'dd.MM HH:mm' }}</span>
                   </div>

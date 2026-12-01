@@ -1,117 +1,199 @@
 <article
-  (click)="taskClicked.emit(task())"
-  (keydown.enter)="taskClicked.emit(task())"
+  (click)="onCardClick()"
+  (keydown.enter)="onCardClick()"
   tabindex="0"
-  class="group cursor-pointer rounded-xl border bg-tile p-3 shadow-tile transition duration-150 hover:border-primary/60 hover:shadow-tile-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
-  [class]="selected() ? 'border-primary ring-2 ring-primary/45 shadow-tile-hover' : 'border-tile-border'"
+  class="group rounded-lg border px-2.5 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
+  [class]="
+    isOverlay()
+      ? 'cursor-grabbing border-tile-border/90 bg-tile/95 ring-1 ring-black/10 shadow-2xl'
+      : isGhost()
+        ? 'border-tile-border/75 bg-tile/75 shadow-none opacity-40 pointer-events-none'
+        : isDragging()
+          ? 'border-transparent bg-tile-muted/90 dark:bg-white/10 shadow-none'
+          : selected()
+            ? 'cursor-pointer border-primary bg-tile ring-2 ring-primary/45 shadow-tile'
+            : 'cursor-pointer border-tile-border bg-tile shadow-tile hover:border-primary/60'
+  "
+  [class.opacity-0]="isSettling() && !isOverlay()"
 >
-  <!-- Trello-style label bars -->
-  <div class="mb-2 flex items-center justify-between gap-2">
-    <div class="flex flex-wrap items-center gap-1.5">
-      @for (bar of trelloLabels(); track bar.label) {
-        <span
-          class="h-1.5 w-9 rounded-full"
-          [class]="bar.colorClass"
-          [title]="bar.label"
-        ></span>
-      }
+  <div [class]="isDragging() && !isGhost() && !isOverlay() ? 'invisible pointer-events-none' : ''">
+    <!-- Trello-style label bars & grip handle -->
+    <div class="mb-1.5 flex items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center gap-1">
+        @for (bar of trelloLabels(); track bar.label) {
+          <span
+            class="h-1.5 w-8 rounded-full"
+            [class]="bar.colorClass"
+            [title]="bar.label"
+          ></span>
+        }
+      </div>
+      <div class="flex items-center gap-1">
+        @if (task().lemonCoreFlowId) {
+          <span class="rounded border border-info/30 bg-info/15 px-1 py-0.5 font-mono text-[9px] font-bold leading-none text-info">
+            FLOW
+          </span>
+        }
+        @if (showDragHandle()) {
+          <span
+            data-dnd-handle
+            title="Перетащить карточку"
+            class="inline-flex cursor-grab items-center rounded p-0.5 text-text-muted/60 group-hover:text-text-secondary active:cursor-grabbing"
+          >
+            <svg class="h-3 w-3" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+              <circle cx="5.5" cy="3.5" r="1.2" />
+              <circle cx="10.5" cy="3.5" r="1.2" />
+              <circle cx="5.5" cy="8" r="1.2" />
+              <circle cx="10.5" cy="8" r="1.2" />
+              <circle cx="5.5" cy="12.5" r="1.2" />
+              <circle cx="10.5" cy="12.5" r="1.2" />
+            </svg>
+          </span>
+        }
+      </div>
     </div>
-    @if (task().lemonCoreFlowId) {
-      <span class="rounded bg-info/15 px-1.5 py-0.5 font-mono text-[9px] font-bold text-info border border-info/30">
-        FLOW
-      </span>
+
+    <header class="flex items-center justify-between gap-1.5">
+      <div class="flex items-center gap-1">
+        <span class="rounded border border-tile-border bg-tile-subtle px-1 py-0.5 font-mono text-[9px] font-bold leading-none text-primary">
+          {{ task().key }}
+        </span>
+        <span class="rounded border px-1 py-0.5 text-[9px] font-semibold leading-none" [class]="priorityClass()">
+          {{ task().priority }}
+        </span>
+      </div>
+      <span class="font-mono text-[9px] uppercase text-text-muted">{{ task().taskKind }}</span>
+    </header>
+
+    <h4 class="mt-1.5 text-xs font-semibold leading-snug text-text-main group-hover:text-primary">
+      {{ task().title }}
+    </h4>
+
+    @if (task().tags.length > 0) {
+      <div class="mt-1.5 flex flex-wrap gap-1">
+        @for (tag of task().tags.slice(0, 3); track tag) {
+          <span class="rounded border border-tile-border/80 bg-tile-muted px-1.5 py-0 text-[10px] text-text-secondary">
+            #{{ tag }}
+          </span>
+        }
+      </div>
     }
-  </div>
 
-  <header class="flex items-center justify-between gap-2">
-    <div class="flex items-center gap-1.5">
-      <span class="rounded border border-tile-border bg-tile-subtle px-1.5 py-0.5 font-mono text-[10px] font-bold text-primary">
-        {{ task().key }}
-      </span>
-      <span class="rounded border px-1.5 py-0.5 text-[10px] font-semibold" [class]="priorityClass()">
-        {{ task().priority }}
-      </span>
-    </div>
-    <span class="text-[10px] font-mono uppercase text-text-muted">{{ task().taskKind }}</span>
-  </header>
+    @if (todoStats().total > 0) {
+      <div class="mt-1.5 rounded-md border border-tile-border/70 bg-tile-subtle/80 px-2 py-1.5">
+        <div class="flex items-center justify-between text-[10px] text-text-secondary">
+          <span [class]="todoStats().percent === 100 ? 'font-semibold text-success' : ''">
+            ☑ {{ todoStats().completed }}/{{ todoStats().total }}
+          </span>
+          <span class="font-mono text-text-muted">{{ todoStats().percent }}%</span>
+        </div>
+        <div class="mt-1 h-1 w-full overflow-hidden rounded-full bg-tile-muted">
+          <div
+            class="h-full rounded-full transition-[width] duration-150"
+            [class]="todoStats().percent === 100 ? 'bg-success' : 'bg-primary'"
+            [style.width.%]="todoStats().percent"
+          ></div>
+        </div>
 
-  <h4 class="mt-2 text-xs font-bold leading-snug text-text-main group-hover:text-primary transition-colors">
-    {{ task().title }}
-  </h4>
-
-  @if (task().tags.length > 0) {
-    <div class="mt-2 flex flex-wrap gap-1">
-      @for (tag of task().tags.slice(0, 3); track tag) {
-        <span class="rounded-md border border-tile-border/80 bg-tile-muted px-1.5 py-0.5 text-[10px] text-text-secondary">
-          #{{ tag }}
-        </span>
-      }
-    </div>
-  }
-
-  @if (todoStats().total > 0) {
-    <div class="mt-2.5 rounded-lg border border-tile-border/70 bg-tile-subtle/80 p-1.5">
-      <div class="flex items-center justify-between text-[10px] text-text-secondary">
-        <span [class]="todoStats().percent === 100 ? 'font-semibold text-success' : ''">
-          ☑ {{ todoStats().completed }}/{{ todoStats().total }}
-        </span>
-        <span class="font-mono text-text-muted">{{ todoStats().percent }}%</span>
-      </div>
-      <div class="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-tile-muted">
-        <div
-          class="h-full rounded-full transition-all"
-          [class]="todoStats().percent === 100 ? 'bg-success' : 'bg-primary'"
-          [style.width.%]="todoStats().percent"
-        ></div>
-      </div>
-    </div>
-  }
-
-  <footer class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-tile-border/80 pt-2.5">
-    <!-- Separated Trello-style bordered avatars (no negative overlap) -->
-    <div class="flex flex-wrap items-center gap-1.5">
-      @for (p of task().performers.slice(0, 4); track p.accountId) {
-        <span
-          class="inline-flex h-7 w-7 items-center justify-center overflow-hidden rounded-full border-2 text-[10px] font-bold shadow-sm transition-transform hover:scale-105"
-          [class]="avatarRingClass(p)"
-          [title]="p.displayName + ' (' + p.role + ')'"
-        >
-          @if (p.avatarImageUrl) {
-            <img [src]="p.avatarImageUrl" alt="" class="h-full w-full rounded-full object-cover" />
-          } @else {
-            {{ p.displayName.slice(0, 2).toUpperCase() }}
+        <!-- Interactive inline todolist items on concrete board cards -->
+        <ul class="mt-1.5 space-y-0.5">
+          @for (entry of visibleTodoEntries(); track entry.todo.id) {
+            @let todo = entry.todo;
+            @let todoHeroes = entry.heroes;
+            <li class="flex items-center justify-between gap-1.5">
+              <label
+                data-dnd-ignore
+                (click)="$event.stopPropagation()"
+                class="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 py-0.5 text-[11px] leading-tight"
+              >
+                <input
+                  data-dnd-ignore
+                  type="checkbox"
+                  [checked]="todo.completed"
+                  (change)="onToggleTodo($event, todo.id)"
+                  class="h-3 w-3 shrink-0 cursor-pointer accent-primary"
+                />
+                <span class="truncate" [class]="todo.completed ? 'line-through text-text-muted' : 'text-text-secondary'">
+                  {{ todo.title }}
+                </span>
+                @if (todo.isReactive) {
+                  <span class="shrink-0 text-[9px] text-primary" [title]="'Реактивный триггер: ' + (todo.triggerType || 'FLOW_EVENT')">⚡</span>
+                }
+              </label>
+              @if (todoHeroes.length > 0) {
+                <lemon-hero-avatar-stack
+                  class="shrink-0"
+                  [heroes]="todoHeroes"
+                  [maxVisible]="2"
+                  size="xs"
+                />
+              }
+            </li>
           }
-        </span>
-      }
-      @if (task().performers.length > 4) {
-        <span
-          class="inline-flex h-7 min-w-[1.75rem] items-center justify-center rounded-full border-2 border-tile-border-hover bg-tile-subtle px-1 text-[10px] font-bold text-text-secondary shadow-sm"
-          [title]="'Ещё исполнители: ' + (task().performers.length - 4)"
-        >
-          +{{ task().performers.length - 4 }}
-        </span>
-      }
-      @if (task().performers.length === 0) {
-        <span class="rounded-full border border-dashed border-tile-border px-2 py-0.5 text-[10px] text-text-muted">
-          Без исполнителя
-        </span>
-      }
-    </div>
+        </ul>
+        @if (task().todoItems.length > 3) {
+          <div class="mt-1 text-[10px] text-text-muted">
+            + ещё {{ task().todoItems.length - 3 }} п.
+          </div>
+        }
+      </div>
+    }
 
-    <div class="flex items-center gap-1.5 text-[10px] text-text-muted">
-      @if (task().mediaAttachments.length > 0) {
-        <span class="rounded border border-tile-border/80 bg-tile-subtle px-1.5 py-0.5" title="Медиа-вложения">
-          📎 {{ task().mediaAttachments.length }}
-        </span>
-      }
-      @if (task().links.length > 0) {
-        <span class="rounded border border-tile-border/80 bg-tile-subtle px-1.5 py-0.5" title="Связанные задачи">
-          🔗 {{ task().links.length }}
-        </span>
-      }
-      <span class="rounded border border-tile-border/80 bg-tile-subtle px-1.5 py-0.5" title="Комментарии">
-        💬 {{ task().commentsCount }}
-      </span>
-    </div>
-  </footer>
+    <footer class="mt-2 flex flex-wrap items-center justify-between gap-1.5 border-t border-tile-border/70 pt-1.5">
+      <div
+        #performersWrap
+        data-dnd-ignore
+        (pointerdown)="$event.stopPropagation()"
+        (pointerover)="onPerformerStackInterest($event, false)"
+        (pointerleave)="onPerformerStackLeave()"
+        (focusin)="onPerformerStackInterest($event, true)"
+        (focusout)="onPerformerStackLeave()"
+        class="inline-flex items-center"
+      >
+        <lemon-hero-avatar-stack
+          data-hero-interactive
+          [heroes]="performerStack()"
+          [maxVisible]="4"
+          [interactive]="true"
+          size="xs"
+          emptyLabel="Без исполнителя"
+          (heroClicked)="onPerformerHeroClicked($event, performersWrap)"
+        />
+      </div>
+
+      <div class="flex items-center gap-1 text-[10px] text-text-muted">
+        @if (task().mediaAttachments.length > 0) {
+          <span class="rounded border border-tile-border/80 bg-tile-subtle px-1 py-0.5 leading-none" title="Медиа-вложения">
+            📎 {{ task().mediaAttachments.length }}
+          </span>
+        }
+        @if (task().links.length > 0) {
+          <button
+            type="button"
+            data-dnd-ignore
+            data-test-id="task-card-links-btn"
+            (pointerdown)="$event.stopPropagation()"
+            (click)="onLinksClick($event)"
+            class="cursor-pointer rounded border border-tile-border/80 bg-tile-subtle px-1.5 py-0.5 leading-none text-text-secondary transition-colors hover:border-primary/60 hover:bg-primary-container/60 hover:text-primary"
+            title="Связанные задачи"
+            [attr.aria-label]="'Связанные задачи: ' + task().links.length"
+          >
+            🔗 {{ task().links.length }}
+          </button>
+        }
+        <button
+          type="button"
+          data-dnd-ignore
+          data-test-id="task-card-comments-btn"
+          (pointerdown)="$event.stopPropagation()"
+          (click)="onCommentsClick($event)"
+          class="cursor-pointer rounded border border-tile-border/80 bg-tile-subtle px-1.5 py-0.5 leading-none text-text-secondary transition-colors hover:border-primary/60 hover:bg-primary-container/60 hover:text-primary"
+          title="Комментарии"
+          [attr.aria-label]="'Комментарии: ' + task().commentsCount"
+        >
+          💬 {{ task().commentsCount }}
+        </button>
+      </div>
+    </footer>
+  </div>
 </article>

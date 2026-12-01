@@ -1,0 +1,130 @@
+<div
+  [lemonDndContainer]="containerId"
+  [lemonDndContainerController]="dnd"
+  class="flex flex-col gap-1.5"
+>
+  @for (item of items(); track item.id; let idx = $index) {
+    @let nudgeY = dnd.getCardNudgeY(containerId, item.id, idx);
+    @let isDraggingRow = dnd.activeId() === item.id;
+    @let isSettlingRow = dnd.settlingId() === item.id;
+
+    <div
+      [lemonDndItem]="item.id"
+      [lemonDndItemController]="dnd"
+      [lemonDndItemData]="item"
+      class="select-none touch-manipulation"
+    >
+      <div
+        [style.transform]="nudgeY !== 0 ? 'translate3d(0, ' + nudgeY + 'px, 0)' : null"
+        [style.will-change]="dnd.activeId() !== null ? 'transform' : null"
+        [style.transition]="
+          dnd.suppressDropTransition()
+            ? 'none'
+            : 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1)'
+        "
+        [class]="
+          isDraggingRow
+            ? 'rounded-lg border border-dashed border-primary/55 bg-primary/[0.05] px-2.5 py-1.5 text-xs'
+            : 'flex items-center justify-between gap-2 rounded-lg border border-tile-border bg-tile px-2.5 py-1.5 text-xs cursor-grab active:cursor-grabbing hover:border-primary/40'
+        "
+        [class.opacity-0]="isSettlingRow"
+      >
+        <div
+          class="flex flex-1 items-center justify-between gap-2 min-w-0"
+          [class.invisible]="isDraggingRow"
+          [class.pointer-events-none]="isDraggingRow"
+        >
+          <div class="flex min-w-0 flex-1 items-center gap-2">
+            <span
+              data-dnd-handle
+              title="Перетащить пункт"
+              class="inline-flex shrink-0 cursor-grab items-center text-text-muted/65 hover:text-text-main active:cursor-grabbing"
+            >
+              <svg class="h-3.5 w-3.5" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                <circle cx="5.5" cy="3.5" r="1.2" />
+                <circle cx="10.5" cy="3.5" r="1.2" />
+                <circle cx="5.5" cy="8" r="1.2" />
+                <circle cx="10.5" cy="8" r="1.2" />
+                <circle cx="5.5" cy="12.5" r="1.2" />
+                <circle cx="10.5" cy="12.5" r="1.2" />
+              </svg>
+            </span>
+            <label data-dnd-ignore class="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
+              <input
+                data-dnd-ignore
+                type="checkbox"
+                [checked]="item.completed"
+                (change)="todoToggled.emit(item.id)"
+                class="shrink-0 accent-primary"
+              />
+              <span class="truncate" [class]="item.completed ? 'line-through text-text-muted' : 'text-text-main'">
+                {{ item.title }}
+              </span>
+            </label>
+          </div>
+
+          <div class="flex shrink-0 items-center gap-1.5" data-dnd-ignore (pointerdown)="$event.stopPropagation()">
+            @let todoHeroes = assigneesFor(item);
+            @if (todoHeroes.length > 0) {
+              <lemon-hero-avatar-stack
+                [heroes]="todoHeroes"
+                [maxVisible]="3"
+                size="xs"
+              />
+            }
+            @if (accounts().length > 0) {
+              <lemon-themed-select
+                [options]="heroOptionsFor(item)"
+                [value]="null"
+                [searchable]="true"
+                [compact]="true"
+                align="right"
+                panelWidthClass="w-64"
+                [placeholder]="todoHeroes.length > 0 ? '+' : '+ Герой'"
+                ariaLabel="Назначить героя на пункт чек-листа"
+                (valueChange)="toggleTodoHero(item, $event)"
+              />
+            }
+            @if (item.isReactive) {
+              <span class="shrink-0 rounded border border-primary-border bg-primary-container px-1.5 py-0.5 font-mono text-[9px] font-semibold text-primary">
+                ⚡ {{ item.triggerType }}
+              </span>
+            }
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+</div>
+
+@if (dnd.activeItem(); as activeTodo) {
+  <div
+    [lemonDndOverlay]="dnd"
+    [style.width.px]="dnd.activeWidth()"
+    class="pointer-events-none fixed left-0 top-0 z-[100] select-none will-change-transform animate-dnd-lift"
+  >
+    <div class="flex items-center justify-between gap-2 rounded-lg border border-primary bg-tile px-2.5 py-1.5 text-xs ring-2 ring-primary/30 shadow-xl cursor-grabbing">
+      <div class="flex min-w-0 flex-1 items-center gap-2">
+        <span class="inline-flex shrink-0 items-center text-primary">
+          <svg class="h-3.5 w-3.5" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+            <circle cx="5.5" cy="3.5" r="1.2" />
+            <circle cx="10.5" cy="3.5" r="1.2" />
+            <circle cx="5.5" cy="8" r="1.2" />
+            <circle cx="10.5" cy="8" r="1.2" />
+            <circle cx="5.5" cy="12.5" r="1.2" />
+            <circle cx="10.5" cy="12.5" r="1.2" />
+          </svg>
+        </span>
+        <input type="checkbox" [checked]="activeTodo.completed" readonly class="shrink-0 accent-primary" />
+        <span class="truncate" [class]="activeTodo.completed ? 'line-through text-text-muted' : 'text-text-main'">
+          {{ activeTodo.title }}
+        </span>
+      </div>
+      @if (activeTodo.isReactive) {
+        <span class="shrink-0 rounded border border-primary-border bg-primary-container px-1.5 py-0.5 font-mono text-[9px] font-semibold text-primary">
+          ⚡ {{ activeTodo.triggerType }}
+        </span>
+      }
+    </div>
+  </div>
+}

@@ -7,13 +7,16 @@ import {
   TaskCommentView,
   TaskTrackerAccountView,
 } from '@lemon/tasks-sdk';
+import { ActorAvatarComponent } from '@lemon/universe-ui';
+import { resolveHeroAvatarIcon, resolveHeroImageUrl } from './hero-ui.helpers';
 
 @Component({
   selector: 'lemon-task-comments',
   standalone: true,
-  imports: [FormsModule, DatePipe],
+  imports: [FormsModule, DatePipe, ActorAvatarComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './task-comments.component.html',
+  styles: [':host { display: block; }'],
 })
 export class TaskCommentsComponent {
   readonly comments = input.required<TaskCommentView[]>();
@@ -70,5 +73,21 @@ export class TaskCommentsComponent {
   hasLiked(comment: TaskCommentView): boolean {
     const accId = this.activeAccount()?.id;
     return Boolean(accId && comment.likedByAccountIds.includes(accId));
+  }
+
+  commentAvatarIcon(comment: TaskCommentView): string {
+    return resolveHeroAvatarIcon(comment.authorAvatar, comment.authorActorId);
+  }
+
+  commentAvatarImageUrl(comment: TaskCommentView): string | null {
+    return resolveHeroImageUrl(comment.authorAvatar, comment.authorActorId);
+  }
+
+  accountAvatarIcon(acc: TaskTrackerAccountView): string {
+    return resolveHeroAvatarIcon(acc.avatarIcon, acc.actorId, acc.handle);
+  }
+
+  accountAvatarImageUrl(acc: TaskTrackerAccountView): string | null {
+    return resolveHeroImageUrl(acc.avatarImageUrl, acc.actorId, acc.handle);
   }
 }
