@@ -1,0 +1,54 @@
+name: Lemon Tasks CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    name: Build & Test (SDK, Server, Web)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Build @lemon/tasks-sdk
+        run: |
+          npm --prefix packages/tasks-sdk ci || npm --prefix packages/tasks-sdk install
+          npm --prefix packages/tasks-sdk run build
+
+      - name: Install & Test Server (NestJS API + MCP)
+        run: |
+          node -e "const fs=require('fs');const p=JSON.parse(fs.readFileSync('server/package.json','utf8'));for(const [k,v] of Object.entries(p.dependencies||{})){if(typeof v==='string'&&v.startsWith('file:')&&!k.startsWith('@lemon/tasks'))delete p.dependencies[k];}fs.writeFileSync('server/package.json',JSON.stringify(p,null,2));"
+          npm --prefix server install --no-audit --no-fund
+          npm --prefix server test
+
+      - name: Build & Test Web (Angular 18 Production Bundle)
+        if: ${{ vars.LEMON_MONOREPO_AVAILABLE == 'true' }}
+        run: |
+          npm --prefix web install --no-audit --no-fund
+          npm --prefix web run build
+          npm --prefix web run test:ci
+
+  deploy-production:
+    name: Deploy to 192.168.1.100
+    needs: build-and-test
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.ENABLE_AUTO_DEPLOY == 'true'
+    runs-on: [self-hosted, lemon-lan]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Deploy production stack via PowerShell script
+        shell: pwsh
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: ./scripts/deploy-prod.ps1 -TargetHost 192.168.1.100

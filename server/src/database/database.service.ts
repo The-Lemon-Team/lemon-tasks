@@ -14,7 +14,8 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
 
   async onModuleInit(): Promise<void> {
     const connectionString =
-      process.env.DATABASE_URL || 'postgresql://lemon:lemon_dev_password@localhost:5444/lemon_tasks_db';
+      process.env.DATABASE_URL ||
+      'postgresql://lemon:lemon_dev_password@192.168.1.100:5444/lemon_tasks_db';
     try {
       this.pool = new Pool({ connectionString, max: 12, idleTimeoutMillis: 30_000 });
       await this.pool.query('SELECT 1');

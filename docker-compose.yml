@@ -4,6 +4,7 @@ services:
   postgres:
     image: postgres:15-alpine
     container_name: lemon-tasks-postgres
+    profiles: ["local-db"]
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-lemon}
@@ -33,7 +34,7 @@ services:
     environment:
       NODE_ENV: production
       PORT: 3030
-      DATABASE_URL: postgresql://${POSTGRES_USER:-lemon}:${POSTGRES_PASSWORD:-lemon_dev_password}@postgres:5432/${POSTGRES_DB:-lemon_tasks_db}
+      DATABASE_URL: ${DATABASE_URL:-postgresql://lemon:lemon_dev_password@192.168.1.100:5444/lemon_tasks_db}
       LEMON_SEASONS_URL: ${LEMON_SEASONS_URL:-http://host.docker.internal:3001}
       LEMON_SEASONS_TOKEN: ${LEMON_SEASONS_TOKEN:-lenta_adm_master_permanent_7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c}
       LEMON_MEDIA_HUB_URL: ${LEMON_MEDIA_HUB_URL:-http://host.docker.internal:3005}
@@ -42,13 +43,11 @@ services:
       LEMON_CORE_API_URL: ${LEMON_CORE_API_URL:-http://host.docker.internal:3000/api}
       LEMON_TIMELINES_API_URL: ${LEMON_TIMELINES_API_URL:-http://host.docker.internal:3010/api}
       LEMON_HEROES_API_URL: ${LEMON_HEROES_API_URL:-http://host.docker.internal:3050/api}
+      LEMON_ECONOMY_API_URL: ${LEMON_ECONOMY_API_URL:-http://host.docker.internal:3020/api}
       NATS_URL: ${NATS_URL:-nats://host.docker.internal:4222}
       CORS_ORIGIN: ${CORS_ORIGIN:-*}
       NO_PROXY: "localhost,127.0.0.1,postgres,api,host.docker.internal,192.168.1.100"
       no_proxy: "localhost,127.0.0.1,postgres,api,host.docker.internal,192.168.1.100"
-    depends_on:
-      postgres:
-        condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3030/api/health || exit 1"]
       interval: 10s
