@@ -8,22 +8,20 @@
 >
   <div class="floating-card flex max-h-[min(34rem,calc(100dvh-2rem))] w-full flex-col overflow-hidden rounded-2xl border border-panel-border bg-panel text-text-main shadow-2xl">
     <header class="flex flex-wrap items-center justify-between gap-2 border-b border-tile-border bg-canvas/85 px-3.5 py-2.5">
-      <div class="min-w-0 flex-1">
-        <div class="flex items-center gap-1.5">
-          <span class="rounded border border-primary-border bg-primary-container px-1.5 py-0.5 font-mono text-[10px] font-bold text-primary">
-            {{ task().key }}
-          </span>
-          <h2 id="task-quick-popup-title" class="truncate text-xs font-bold text-text-main">
-            {{ task().title }}
-          </h2>
-        </div>
+      <div class="flex min-w-0 flex-1 items-center gap-1.5">
+        <span class="shrink-0 whitespace-nowrap rounded border border-primary-border bg-primary-container px-1.5 py-0.5 font-mono text-[10px] font-bold text-primary">
+          {{ task().key }}
+        </span>
+        <h2 id="task-quick-popup-title" class="min-w-0 truncate text-xs font-bold text-text-main">
+          {{ task().title }}
+        </h2>
       </div>
 
       <div class="flex shrink-0 items-center gap-1 text-xs">
         <button
           type="button"
           (click)="openFullTask.emit(task())"
-          class="rounded-lg border border-control-border bg-control px-2 py-1 text-[11px] font-semibold text-primary transition hover:bg-control-hover"
+          class="rounded-lg border border-control-border bg-control px-2 py-1 text-[11px] font-semibold text-primary transition hover:bg-control-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
         >
           Открыть →
         </button>
@@ -31,7 +29,7 @@
           type="button"
           (click)="requestClose()"
           aria-label="Закрыть"
-          class="rounded-lg px-1.5 py-1 text-text-muted transition hover:bg-control-hover hover:text-text-main"
+          class="rounded-lg px-1.5 py-1 text-text-muted transition hover:bg-control-hover hover:text-text-main focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
         >
           ✕
         </button>

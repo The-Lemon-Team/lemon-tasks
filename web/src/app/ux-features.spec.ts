@@ -247,6 +247,12 @@ describe('Lemon Tasks UX Improvements (DnD cursor, Popups, Routed Modal, Tasklis
     if (Object.hasOwn(HTMLElement.prototype, 'popover')) {
       expect(popup.matches(':popover-open')).toBeTrue();
     }
+    const headerKeyBadge = popup.querySelector('header span.font-mono') as HTMLElement;
+    expect(headerKeyBadge).toBeTruthy();
+    expect(headerKeyBadge.className).toContain('shrink-0');
+    expect(headerKeyBadge.className).toContain('whitespace-nowrap');
+    expect(getComputedStyle(headerKeyBadge).whiteSpace).toBe('nowrap');
+    expect(getComputedStyle(headerKeyBadge).flexShrink).toBe('0');
     expect(router.url).toBe('/boards/lemon-stack');
     expect(popup.textContent).toContain('Комментарий загружен в попапе!');
 
@@ -662,6 +668,57 @@ describe('Lemon Tasks UX Improvements (DnD cursor, Popups, Routed Modal, Tasklis
     filterBtn.click();
     fixture.detectChanges();
     expect(rootEl.querySelectorAll('lemon-task-card').length).toBe(1);
+
+    fixture.destroy();
+  });
+
+  it('shows hero profile hovercard when hovering a checklist character avatar on a task card', async () => {
+    const taskWithTodoHero: TaskView = {
+      ...MOCK_TASK_1,
+      todoItems: [
+        {
+          id: 'todo-hero-1',
+          title: 'Checklist item with assigned hero',
+          completed: false,
+          assigneeAccountIds: ['acc-task-zeus'],
+        },
+      ],
+    };
+
+    const fixture = TestBed.createComponent(AppComponent);
+    await router.navigateByUrl('/boards/lemon-stack');
+    fixture.detectChanges();
+
+    flushMatch('/api/boards', [MOCK_BOARD]);
+    flushMatch('/api/accounts', MOCK_ACCOUNTS);
+    await fixture.whenStable();
+    flushMatch('/api/boards/lemon-stack', {
+      board: MOCK_BOARD,
+      tasks: [taskWithTodoHero, MOCK_TASK_2],
+      accounts: MOCK_ACCOUNTS,
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const rootEl = fixture.nativeElement as HTMLElement;
+    const todoAvatarBtn = rootEl.querySelector(
+      'lemon-task-card ul lemon-hero-avatar-stack[data-hero-interactive] .lemon-stack-item-btn',
+    ) as HTMLButtonElement;
+    expect(todoAvatarBtn).toBeTruthy();
+
+    todoAvatarBtn.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+    await new Promise((resolve) => setTimeout(resolve, 180));
+    fixture.detectChanges();
+    TestBed.flushEffects();
+
+    const hovercard = rootEl.querySelector('[data-test-id="hero-profile-hovercard"]') as HTMLElement;
+    expect(hovercard).toBeTruthy();
+    if (Object.hasOwn(HTMLElement.prototype, 'popover')) {
+      expect(hovercard.matches(':popover-open')).toBeTrue();
+    }
+    expect(hovercard.textContent).toContain('Зевс');
+    expect(hovercard.textContent).toContain('EARTH');
+    expect(todoAvatarBtn.getAttribute('aria-describedby')).toBe(hovercard.id);
 
     fixture.destroy();
   });

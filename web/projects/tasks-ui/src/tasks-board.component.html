@@ -62,7 +62,7 @@
               (blur)="onColumnHandleBlur(col.id)"
               (focusin)="onColumnHandleFocusIn($event, col.id)"
               title="Перетащить список (или Space / Enter + ← →)"
-              class="inline-flex h-5 w-4 shrink-0 cursor-grab items-center justify-center rounded text-text-muted/60 transition hover:bg-control-hover hover:text-text-main focus-visible:bg-control-hover focus-visible:text-text-main focus-visible:outline-none active:cursor-grabbing"
+              class="inline-flex h-5 w-4 shrink-0 cursor-grab items-center justify-center rounded text-text-muted/60 transition-opacity duration-100 ease-out motion-reduce:transition-none hover:bg-control-hover hover:text-text-main focus-visible:bg-control-hover focus-visible:text-text-main focus-visible:outline-none active:cursor-grabbing"
               [class]="isKeyboardGrabbed ? 'bg-primary-container text-primary opacity-100' : 'opacity-65 group-hover/col:opacity-100 focus-visible:opacity-100'"
             >
               <svg class="pointer-events-none h-3 w-3" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
@@ -85,7 +85,7 @@
               type="button"
               data-test-id="board-column-settings-btn"
               (click)="configureColumnsRequested.emit(col)"
-              class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[11px] text-text-muted transition hover:bg-control-hover hover:text-text-main"
+              class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[11px] text-text-muted transition-colors duration-100 ease-out hover:bg-control-hover hover:text-text-main"
               title="Настроить список"
               [attr.aria-label]="'Настроить список ' + col.title"
             >
@@ -94,7 +94,7 @@
             <button
               type="button"
               (click)="addTaskInColumn.emit(col.id)"
-              class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-xs font-bold text-text-secondary transition hover:bg-control-hover hover:text-text-main"
+              class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-xs font-bold text-text-secondary transition-colors duration-100 ease-out hover:bg-control-hover hover:text-text-main"
               title="Добавить карточку в колонку"
             >
               +
@@ -214,7 +214,7 @@
           <button
             type="button"
             (click)="addTaskInColumn.emit(col.id)"
-            class="w-full rounded-lg px-2 py-1 text-left text-xs font-medium text-text-secondary transition hover:bg-control-hover hover:text-text-main"
+            class="w-full rounded-lg px-2 py-1 text-left text-xs font-medium text-text-secondary transition-colors duration-100 ease-out hover:bg-control-hover hover:text-text-main"
           >
             + Добавить карточку
           </button>
@@ -286,7 +286,7 @@
           type="button"
           data-test-id="add-column-trigger-btn"
           (click)="openAddColumnForm()"
-          class="flex w-full items-center gap-2 rounded-xl border border-dashed border-panel-border bg-panel/80 px-3 py-2.5 text-xs font-semibold text-text-secondary shadow-sm transition hover:border-primary/60 hover:bg-panel hover:text-text-main"
+          class="flex w-full items-center gap-2 rounded-xl border border-dashed border-panel-border bg-panel/80 px-3 py-2.5 text-xs font-semibold text-text-secondary shadow-sm transition-colors duration-100 ease-out hover:border-primary/60 hover:bg-panel hover:text-text-main"
         >
           <span>+</span>
           <span>Добавить список</span>
