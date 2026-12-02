@@ -31,6 +31,8 @@ import {
   resolveHeroAvatarIcon,
   resolveHeroImageUrl,
   resolveHeroProfile,
+  resolveStackClickEvent,
+  resolveStackInterestEvent,
 } from '@lemon/tasks-ui';
 import {
   ActorAvatarComponent,
@@ -175,6 +177,12 @@ export class TaskDetailModalComponent {
 
   readonly performerStack = computed<HeroAvatarStackItem[]>(() =>
     (this.task()?.performers ?? []).map(performerToStackItem),
+  );
+  private readonly accountsById = computed(
+    () => new Map(this.accounts().map((a) => [a.id, a])),
+  );
+  private readonly performersByAccountId = computed(
+    () => new Map((this.task()?.performers ?? []).map((p) => [p.accountId, p])),
   );
 
   readonly coverImageAttachment = computed(() => {
@@ -352,6 +360,31 @@ export class TaskDetailModalComponent {
       anchorEl: (event.currentTarget as HTMLElement | null) ?? null,
       immediate,
     });
+  }
+
+  onPerformerStackInterest(event: Event, immediate = false): void {
+    const payload = resolveStackInterestEvent(
+      event,
+      this.performerStack(),
+      this.accountsById(),
+      immediate,
+      this.performersByAccountId(),
+    );
+    if (payload) {
+      this.heroInterested.emit(payload);
+    }
+  }
+
+  onPerformerStackClicked(hero: HeroAvatarStackItem, wrapper: HTMLElement): void {
+    this.heroInterested.emit(
+      resolveStackClickEvent(
+        hero,
+        this.performerStack(),
+        wrapper,
+        this.accountsById(),
+        this.performersByAccountId(),
+      ),
+    );
   }
 
   updateTodoAssignees(ev: { todoId: string; assigneeAccountIds: string[] }): void {

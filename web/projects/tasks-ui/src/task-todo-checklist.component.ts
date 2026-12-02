@@ -8,7 +8,7 @@ import {
   OnDestroy,
   output,
 } from '@angular/core';
-import { TaskTodoItem, TaskTrackerAccountView } from '@lemon/tasks-sdk';
+import { TaskPerformerView, TaskTodoItem, TaskTrackerAccountView } from '@lemon/tasks-sdk';
 import {
   CloudSelectOption,
   CloudThemedSelectComponent,
@@ -21,7 +21,13 @@ import {
   LemonDndOverlayDirective,
 } from './dnd/dnd.directives';
 import { TrelloDndController } from './dnd/trello-dnd.controller';
-import { accountToSelectOption, todoAssigneesToStackItems } from './hero-ui.helpers';
+import {
+  accountToSelectOption,
+  resolveStackClickEvent,
+  resolveStackInterestEvent,
+  TaskCardHeroInterestEvent,
+  todoAssigneesToStackItems,
+} from './hero-ui.helpers';
 import { TasksViewportSelectDirective } from './viewport-select.directive';
 
 const TODOS_CONTAINER_ID = 'todos';
@@ -46,15 +52,21 @@ export class TaskTodoChecklistComponent implements OnDestroy {
 
   readonly items = input.required<TaskTodoItem[]>();
   readonly accounts = input<TaskTrackerAccountView[]>([]);
+  readonly performers = input<TaskPerformerView[]>([]);
 
   readonly todoToggled = output<string>();
   readonly todosReordered = output<TaskTodoItem[]>();
   readonly todoAssigneesChanged = output<{ todoId: string; assigneeAccountIds: string[] }>();
+  readonly heroInterested = output<TaskCardHeroInterestEvent>();
+  readonly heroBlur = output<void>();
 
   readonly containerId = TODOS_CONTAINER_ID;
 
   private readonly accountsById = computed(
     () => new Map(this.accounts().map((a) => [a.id, a])),
+  );
+  private readonly performersByAccountId = computed(
+    () => new Map(this.performers().map((p) => [p.accountId, p])),
   );
 
   readonly dnd = new TrelloDndController<TaskTodoItem>({
@@ -83,6 +95,39 @@ export class TaskTodoChecklistComponent implements OnDestroy {
 
   assigneesFor(item: TaskTodoItem): HeroAvatarStackItem[] {
     return todoAssigneesToStackItems(item, this.accountsById());
+  }
+
+  onTodoHeroInterest(
+    event: Event,
+    heroes: readonly HeroAvatarStackItem[],
+    immediate = false,
+  ): void {
+    const payload = resolveStackInterestEvent(
+      event,
+      heroes,
+      this.accountsById(),
+      immediate,
+      this.performersByAccountId(),
+    );
+    if (payload) {
+      this.heroInterested.emit(payload);
+    }
+  }
+
+  onTodoHeroClicked(
+    hero: HeroAvatarStackItem,
+    heroes: readonly HeroAvatarStackItem[],
+    wrapper: HTMLElement,
+  ): void {
+    this.heroInterested.emit(
+      resolveStackClickEvent(
+        hero,
+        heroes,
+        wrapper,
+        this.accountsById(),
+        this.performersByAccountId(),
+      ),
+    );
   }
 
   heroOptionsFor(item: TaskTodoItem): CloudSelectOption<string>[] {

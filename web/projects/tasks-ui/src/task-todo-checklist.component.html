@@ -68,11 +68,23 @@
           <div class="flex shrink-0 items-center gap-1.5" data-dnd-ignore (pointerdown)="$event.stopPropagation()">
             @let todoHeroes = assigneesFor(item);
             @if (todoHeroes.length > 0) {
-              <lemon-hero-avatar-stack
-                [heroes]="todoHeroes"
-                [maxVisible]="3"
-                size="xs"
-              />
+              <div
+                #todoHeroesWrap
+                (pointerover)="onTodoHeroInterest($event, todoHeroes, false)"
+                (pointerleave)="heroBlur.emit()"
+                (focusin)="onTodoHeroInterest($event, todoHeroes, true)"
+                (focusout)="heroBlur.emit()"
+                class="inline-flex items-center"
+              >
+                <lemon-hero-avatar-stack
+                  data-hero-interactive
+                  [heroes]="todoHeroes"
+                  [maxVisible]="3"
+                  [interactive]="true"
+                  size="xs"
+                  (heroClicked)="onTodoHeroClicked($event, todoHeroes, todoHeroesWrap)"
+                />
+              </div>
             }
             @if (accounts().length > 0) {
               <lemon-themed-select

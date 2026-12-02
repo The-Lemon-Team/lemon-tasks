@@ -142,6 +142,79 @@ export interface HeroProfileCardData {
   } | null;
 }
 
+export interface TaskCardHeroInterestEvent {
+  profile: HeroProfileCardData;
+  anchorEl: HTMLElement | null;
+  immediate?: boolean;
+}
+
+/** Resolves full hovercard profile data for an item inside a hero avatar stack. */
+export function resolveStackHeroProfile(
+  hero: HeroAvatarStackItem,
+  accountsById: ReadonlyMap<string, TaskTrackerAccountView>,
+  performersByAccountId?: ReadonlyMap<string, TaskPerformerView>,
+): HeroProfileCardData {
+  const id = hero.id || hero.displayName;
+  const performer = hero.id ? (performersByAccountId?.get(hero.id) ?? null) : null;
+  const account = hero.id ? (accountsById.get(hero.id) ?? null) : null;
+  return resolveHeroProfile({
+    id: performer?.accountId ?? id,
+    performer,
+    account,
+    fallbackName: hero.displayName,
+    fallbackAvatarIcon: hero.avatarIcon,
+    fallbackImageUrl: hero.imageUrl,
+    fallbackTower: hero.towerElement,
+  });
+}
+
+/** Extracts the hovered/focused avatar trigger and resolved hero profile from a stack wrapper event. */
+export function resolveStackInterestEvent(
+  event: Event,
+  heroes: readonly HeroAvatarStackItem[],
+  accountsById: ReadonlyMap<string, TaskTrackerAccountView>,
+  immediate: boolean,
+  performersByAccountId?: ReadonlyMap<string, TaskPerformerView>,
+): TaskCardHeroInterestEvent | null {
+  const target = event.target as HTMLElement | null;
+  const btn = target?.closest('.lemon-stack-item-btn') as HTMLElement | null;
+  if (!btn || btn.classList.contains('lemon-stack-overflow')) return null;
+  const wrapper = event.currentTarget as HTMLElement | null;
+  const buttons = wrapper
+    ? Array.from(wrapper.querySelectorAll('.lemon-stack-item-btn:not(.lemon-stack-overflow)'))
+    : [];
+  const idx = buttons.indexOf(btn);
+  const hero = idx >= 0 ? heroes[idx] : undefined;
+  if (!hero) return null;
+  return {
+    profile: resolveStackHeroProfile(hero, accountsById, performersByAccountId),
+    anchorEl: btn,
+    immediate,
+  };
+}
+
+/** Resolves the anchor element and hero profile when an avatar inside a stack is clicked. */
+export function resolveStackClickEvent(
+  hero: HeroAvatarStackItem,
+  heroes: readonly HeroAvatarStackItem[],
+  wrapper: HTMLElement,
+  accountsById: ReadonlyMap<string, TaskTrackerAccountView>,
+  performersByAccountId?: ReadonlyMap<string, TaskPerformerView>,
+): TaskCardHeroInterestEvent {
+  const idx = heroes.findIndex((h) =>
+    hero.id ? h.id === hero.id : h.displayName === hero.displayName,
+  );
+  const buttons = Array.from(
+    wrapper.querySelectorAll('.lemon-stack-item-btn:not(.lemon-stack-overflow)'),
+  ) as HTMLElement[];
+  const anchorEl = (idx >= 0 ? buttons[idx] : null) ?? wrapper;
+  return {
+    profile: resolveStackHeroProfile(hero, accountsById, performersByAccountId),
+    anchorEl,
+    immediate: true,
+  };
+}
+
 export function resolveHeroProfile(params: {
   id: string;
   account?: TaskTrackerAccountView | null;

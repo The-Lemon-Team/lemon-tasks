@@ -7,9 +7,10 @@ import {
 } from '@lemon/tasks-sdk';
 import { HeroAvatarStackComponent, HeroAvatarStackItem } from '@lemon/universe-ui';
 import {
-  HeroProfileCardData,
   performerToStackItem,
-  resolveHeroProfile,
+  resolveStackClickEvent,
+  resolveStackInterestEvent,
+  TaskCardHeroInterestEvent,
   todoAssigneesToStackItems,
 } from './hero-ui.helpers';
 
@@ -23,11 +24,7 @@ export interface TaskCardBadgeClickEvent {
   anchorEl: HTMLElement | null;
 }
 
-export interface TaskCardHeroInterestEvent {
-  profile: HeroProfileCardData;
-  anchorEl: HTMLElement | null;
-  immediate?: boolean;
-}
+export type { TaskCardHeroInterestEvent };
 
 @Component({
   selector: 'lemon-task-card',
@@ -61,6 +58,9 @@ export class TaskCardComponent {
   );
   private readonly accountsById = computed(
     () => new Map(this.accounts().map((a) => [a.id, a])),
+  );
+  private readonly performersByAccountId = computed(
+    () => new Map(this.task().performers.map((p) => [p.accountId, p])),
   );
   readonly visibleTodoEntries = computed<Array<{ todo: TaskTodoItem; heroes: HeroAvatarStackItem[] }>>(() => {
     const accountsMap = this.accountsById();
@@ -97,47 +97,42 @@ export class TaskCardComponent {
     });
   }
 
-  onPerformerStackInterest(event: Event, immediate = false): void {
+  onHeroStackInterest(
+    event: Event,
+    heroes: readonly HeroAvatarStackItem[],
+    immediate = false,
+  ): void {
     if (this.isOverlay() || this.isDragging()) return;
-    const target = event.target as HTMLElement | null;
-    const btn = target?.closest('.lemon-stack-item-btn') as HTMLElement | null;
-    if (!btn || btn.classList.contains('lemon-stack-overflow')) return;
-    const wrapper = event.currentTarget as HTMLElement | null;
-    const buttons = wrapper
-      ? Array.from(wrapper.querySelectorAll('.lemon-stack-item-btn:not(.lemon-stack-overflow)'))
-      : [];
-    const idx = buttons.indexOf(btn);
-    const performer = idx >= 0 ? this.task().performers[idx] : undefined;
-    if (!performer) return;
-    const profile = resolveHeroProfile({
-      id: performer.accountId,
-      performer,
-      account: this.accountsById().get(performer.accountId) ?? null,
-    });
-    this.heroInterested.emit({ profile, anchorEl: btn, immediate });
+    const payload = resolveStackInterestEvent(
+      event,
+      heroes,
+      this.accountsById(),
+      immediate,
+      this.performersByAccountId(),
+    );
+    if (payload) {
+      this.heroInterested.emit(payload);
+    }
   }
 
-  onPerformerHeroClicked(hero: HeroAvatarStackItem, wrapper: HTMLElement): void {
+  onHeroStackClicked(
+    hero: HeroAvatarStackItem,
+    heroes: readonly HeroAvatarStackItem[],
+    wrapper: HTMLElement,
+  ): void {
     if (this.isOverlay() || this.isDragging()) return;
-    const idx = this.task().performers.findIndex((p) => p.accountId === hero.id);
-    const performer = idx >= 0 ? this.task().performers[idx] : undefined;
-    const buttons = Array.from(
-      wrapper.querySelectorAll('.lemon-stack-item-btn:not(.lemon-stack-overflow)'),
-    ) as HTMLElement[];
-    const anchorEl = (idx >= 0 ? buttons[idx] : null) ?? wrapper;
-    const profile = resolveHeroProfile({
-      id: hero.id || performer?.accountId || hero.displayName,
-      performer: performer ?? null,
-      account: hero.id ? (this.accountsById().get(hero.id) ?? null) : null,
-      fallbackName: hero.displayName,
-      fallbackAvatarIcon: hero.avatarIcon,
-      fallbackImageUrl: hero.imageUrl,
-      fallbackTower: hero.towerElement,
-    });
-    this.heroInterested.emit({ profile, anchorEl, immediate: true });
+    this.heroInterested.emit(
+      resolveStackClickEvent(
+        hero,
+        heroes,
+        wrapper,
+        this.accountsById(),
+        this.performersByAccountId(),
+      ),
+    );
   }
 
-  onPerformerStackLeave(): void {
+  onHeroStackLeave(): void {
     this.heroBlur.emit();
   }
 

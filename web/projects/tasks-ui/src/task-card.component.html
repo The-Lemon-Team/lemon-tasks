@@ -121,12 +121,25 @@
                 }
               </label>
               @if (todoHeroes.length > 0) {
-                <lemon-hero-avatar-stack
-                  class="shrink-0"
-                  [heroes]="todoHeroes"
-                  [maxVisible]="2"
-                  size="xs"
-                />
+                <div
+                  #todoHeroesWrap
+                  data-dnd-ignore
+                  (pointerdown)="$event.stopPropagation()"
+                  (pointerover)="onHeroStackInterest($event, todoHeroes, false)"
+                  (pointerleave)="onHeroStackLeave()"
+                  (focusin)="onHeroStackInterest($event, todoHeroes, true)"
+                  (focusout)="onHeroStackLeave()"
+                  class="inline-flex shrink-0 items-center"
+                >
+                  <lemon-hero-avatar-stack
+                    data-hero-interactive
+                    [heroes]="todoHeroes"
+                    [maxVisible]="2"
+                    [interactive]="true"
+                    size="xs"
+                    (heroClicked)="onHeroStackClicked($event, todoHeroes, todoHeroesWrap)"
+                  />
+                </div>
               }
             </li>
           }
@@ -144,10 +157,10 @@
         #performersWrap
         data-dnd-ignore
         (pointerdown)="$event.stopPropagation()"
-        (pointerover)="onPerformerStackInterest($event, false)"
-        (pointerleave)="onPerformerStackLeave()"
-        (focusin)="onPerformerStackInterest($event, true)"
-        (focusout)="onPerformerStackLeave()"
+        (pointerover)="onHeroStackInterest($event, performerStack(), false)"
+        (pointerleave)="onHeroStackLeave()"
+        (focusin)="onHeroStackInterest($event, performerStack(), true)"
+        (focusout)="onHeroStackLeave()"
         class="inline-flex items-center"
       >
         <lemon-hero-avatar-stack
@@ -157,7 +170,7 @@
           [interactive]="true"
           size="xs"
           emptyLabel="Без исполнителя"
-          (heroClicked)="onPerformerHeroClicked($event, performersWrap)"
+          (heroClicked)="onHeroStackClicked($event, performerStack(), performersWrap)"
         />
       </div>
 
@@ -174,7 +187,7 @@
             data-test-id="task-card-links-btn"
             (pointerdown)="$event.stopPropagation()"
             (click)="onLinksClick($event)"
-            class="cursor-pointer rounded border border-tile-border/80 bg-tile-subtle px-1.5 py-0.5 leading-none text-text-secondary transition-colors hover:border-primary/60 hover:bg-primary-container/60 hover:text-primary"
+            class="cursor-pointer rounded border border-tile-border/80 bg-tile-subtle px-1.5 py-0.5 leading-none text-text-secondary transition-colors duration-100 ease-out hover:border-primary/60 hover:bg-primary-container/60 hover:text-primary"
             title="Связанные задачи"
             [attr.aria-label]="'Связанные задачи: ' + task().links.length"
           >
@@ -187,7 +200,7 @@
           data-test-id="task-card-comments-btn"
           (pointerdown)="$event.stopPropagation()"
           (click)="onCommentsClick($event)"
-          class="cursor-pointer rounded border border-tile-border/80 bg-tile-subtle px-1.5 py-0.5 leading-none text-text-secondary transition-colors hover:border-primary/60 hover:bg-primary-container/60 hover:text-primary"
+          class="cursor-pointer rounded border border-tile-border/80 bg-tile-subtle px-1.5 py-0.5 leading-none text-text-secondary transition-colors duration-100 ease-out hover:border-primary/60 hover:bg-primary-container/60 hover:text-primary"
           title="Комментарии"
           [attr.aria-label]="'Комментарии: ' + task().commentsCount"
         >

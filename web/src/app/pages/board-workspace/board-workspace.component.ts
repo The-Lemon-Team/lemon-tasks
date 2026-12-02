@@ -33,6 +33,8 @@ import {
   getBoardBackgroundPattern,
   isBoardBackgroundActive,
   performerToStackItem,
+  resolveStackClickEvent,
+  resolveStackInterestEvent,
 } from '@lemon/tasks-ui';
 import {
   CloudSelectOption,
@@ -328,8 +330,39 @@ export class BoardWorkspaceComponent implements OnDestroy {
     void this.router.navigate(['/boards', routeKey]);
   }
 
+  private readonly accountsById = computed(
+    () => new Map(this.api.accounts().map((a) => [a.id, a])),
+  );
+
   performersToStack(performers: TaskPerformerView[]): HeroAvatarStackItem[] {
     return performers.map(performerToStackItem);
+  }
+
+  onListPerformerInterest(event: Event, task: TaskView, immediate = false): void {
+    const heroes = this.performersToStack(task.performers);
+    const performersById = new Map(task.performers.map((p) => [p.accountId, p]));
+    const payload = resolveStackInterestEvent(
+      event,
+      heroes,
+      this.accountsById(),
+      immediate,
+      performersById,
+    );
+    if (payload) {
+      this.onHeroInterested(payload);
+    }
+  }
+
+  onListPerformerClicked(
+    hero: HeroAvatarStackItem,
+    task: TaskView,
+    wrapper: HTMLElement,
+  ): void {
+    const heroes = this.performersToStack(task.performers);
+    const performersById = new Map(task.performers.map((p) => [p.accountId, p]));
+    this.onHeroInterested(
+      resolveStackClickEvent(hero, heroes, wrapper, this.accountsById(), performersById),
+    );
   }
 
   async openDiaryTab(): Promise<void> {

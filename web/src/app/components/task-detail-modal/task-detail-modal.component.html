@@ -187,11 +187,23 @@
                 <h3 class="font-bold text-text-main">
                   Исполнители (Герои · {{ currentTask.performers.length }})
                 </h3>
-                <lemon-hero-avatar-stack
-                  [heroes]="performerStack()"
-                  [maxVisible]="5"
-                  size="xs"
-                />
+                <div
+                  #modalPerformersWrap
+                  (pointerover)="onPerformerStackInterest($event, false)"
+                  (pointerleave)="heroBlur.emit()"
+                  (focusin)="onPerformerStackInterest($event, true)"
+                  (focusout)="heroBlur.emit()"
+                  class="inline-flex items-center"
+                >
+                  <lemon-hero-avatar-stack
+                    data-hero-interactive
+                    [heroes]="performerStack()"
+                    [maxVisible]="5"
+                    [interactive]="true"
+                    size="xs"
+                    (heroClicked)="onPerformerStackClicked($event, modalPerformersWrap)"
+                  />
+                </div>
               </div>
 
               @if (currentTask.performers.length > 0) {
@@ -269,9 +281,12 @@
                 <lemon-task-todo-checklist
                   [items]="currentTask.todoItems"
                   [accounts]="accounts()"
+                  [performers]="currentTask.performers"
                   (todoToggled)="todoToggled.emit({ taskId: currentTask.id, todoId: $event })"
                   (todosReordered)="reorderTodos($event)"
                   (todoAssigneesChanged)="updateTodoAssignees($event)"
+                  (heroInterested)="heroInterested.emit($event)"
+                  (heroBlur)="heroBlur.emit()"
                 />
               </div>
               <div class="mt-2 flex flex-wrap items-center gap-1.5 text-xs">

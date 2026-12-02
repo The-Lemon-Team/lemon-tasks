@@ -1,6 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TaskTrackerAccountView, TaskView } from '@lemon/tasks-sdk';
-import { TaskCardComponent, TaskTodoChecklistComponent } from '@lemon/tasks-ui';
+import {
+  TaskCardComponent,
+  TaskCardHeroInterestEvent,
+  TaskTodoChecklistComponent,
+} from '@lemon/tasks-ui';
 import { CloudThemedSelectComponent, HeroAvatarStackComponent } from '@lemon/universe-ui';
 
 const MOCK_ACCOUNTS: TaskTrackerAccountView[] = [
@@ -122,6 +126,29 @@ describe('Hero Avatars Stack & Interactive Select Integration', () => {
     const stacks = el.querySelectorAll('lemon-hero-avatar-stack');
     expect(stacks.length).toBe(2);
     expect(el.querySelectorAll('lemon-actor-avatar').length).toBe(2);
+
+    const interestEvents: TaskCardHeroInterestEvent[] = [];
+    let blurCount = 0;
+    fixture.componentInstance.heroInterested.subscribe((e) => interestEvents.push(e));
+    fixture.componentInstance.heroBlur.subscribe(() => blurCount++);
+
+    const todoAvatarBtn = el.querySelector(
+      'ul lemon-hero-avatar-stack[data-hero-interactive] .lemon-stack-item-btn',
+    ) as HTMLButtonElement;
+    expect(todoAvatarBtn).toBeTruthy();
+
+    todoAvatarBtn.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+    expect(interestEvents.length).toBe(1);
+    expect(interestEvents[0].profile.displayName).toBe('Юка');
+    expect(interestEvents[0].anchorEl).toBe(todoAvatarBtn);
+    expect(interestEvents[0].immediate).toBeFalse();
+
+    todoAvatarBtn.click();
+    expect(interestEvents.length).toBe(2);
+    expect(interestEvents[1].immediate).toBeTrue();
+
+    todoAvatarBtn.dispatchEvent(new PointerEvent('pointerleave', { bubbles: true }));
+    expect(blurCount).toBe(1);
     fixture.destroy();
   });
 
@@ -139,6 +166,24 @@ describe('Hero Avatars Stack & Interactive Select Integration', () => {
 
     const emitted: Array<{ todoId: string; assigneeAccountIds: string[] }> = [];
     fixture.componentInstance.todoAssigneesChanged.subscribe((e) => emitted.push(e));
+
+    const interestEvents: TaskCardHeroInterestEvent[] = [];
+    let blurCount = 0;
+    fixture.componentInstance.heroInterested.subscribe((e) => interestEvents.push(e));
+    fixture.componentInstance.heroBlur.subscribe(() => blurCount++);
+
+    const avatarBtn = (fixture.nativeElement as HTMLElement).querySelector(
+      'lemon-hero-avatar-stack[data-hero-interactive] .lemon-stack-item-btn',
+    ) as HTMLButtonElement;
+    expect(avatarBtn).toBeTruthy();
+
+    avatarBtn.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+    expect(interestEvents.length).toBe(1);
+    expect(interestEvents[0].profile.displayName).toBe('Зевс');
+    expect(interestEvents[0].anchorEl).toBe(avatarBtn);
+
+    avatarBtn.dispatchEvent(new PointerEvent('pointerleave', { bubbles: true }));
+    expect(blurCount).toBe(1);
 
     fixture.componentInstance.toggleTodoHero(
       { id: 'todo-1', title: 'Assign me', completed: false, assigneeAccountIds: ['acc-task-zeus'] },
