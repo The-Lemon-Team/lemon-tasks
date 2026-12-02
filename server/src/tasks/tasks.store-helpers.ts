@@ -482,3 +482,48 @@ export function mapLinkRowForTask(
     createdAt: link.createdAt,
   };
 }
+
+export function mapTaskRow(
+  r: any,
+): Omit<TaskView, 'performers' | 'links' | 'commentsCount'> {
+  return {
+    id: r.id,
+    boardId: r.board_id,
+    key: r.task_key,
+    title: r.title,
+    description: r.description ?? null,
+    status: r.status,
+    priority: r.priority as TaskPriority,
+    taskKind: r.task_kind,
+    reporterAccountId: r.reporter_account_id ?? null,
+    todoItems: Array.isArray(r.todo_items) ? r.todo_items : [],
+    tags: Array.isArray(r.tags) ? r.tags : [],
+    mediaAttachments: Array.isArray(r.media_attachments) ? r.media_attachments : [],
+    lemonCoreFlowId: r.lemon_core_flow_id ?? null,
+    lemonCoreFlowType: r.lemon_core_flow_type ?? null,
+    lemonCoreFlowStatus: r.lemon_core_flow_status ?? null,
+    seasonsNoteId: r.seasons_note_id ?? null,
+    seasonsFeedSlug: r.seasons_feed_slug ?? null,
+    timelineBoardId: r.timeline_board_id ?? null,
+    timelineNoteId: r.timeline_note_id ?? null,
+    towerElement: r.tower_element ?? null,
+    dueDate: r.due_date ? new Date(r.due_date).toISOString() : null,
+    position: Number(r.position ?? 0),
+    createdAt: new Date(r.created_at).toISOString(),
+    updatedAt: new Date(r.updated_at).toISOString(),
+    completedAt: r.completed_at ? new Date(r.completed_at).toISOString() : null,
+  };
+}
+
+export function mapActivityRow(r: any): TaskActivityEntryView {
+  return {
+    id: r.id,
+    taskId: r.task_id ?? null,
+    boardId: r.board_id ?? null,
+    actorAccountId: r.actor_account_id ?? null,
+    eventType: r.event_type,
+    summary: r.summary,
+    payload: r.payload ?? {},
+    createdAt: new Date(r.created_at).toISOString(),
+  };
+}

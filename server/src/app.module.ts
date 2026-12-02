@@ -8,7 +8,13 @@ import { SeasonsIntegrationService } from './integrations/seasons-integration.se
 import { McpController } from './mcp/mcp.controller';
 import { TasksMcpExecutor } from './mcp/tasks-mcp.executor';
 import { AccountsController } from './tasks/accounts.controller';
+import { TaskAccountsService } from './tasks/task-accounts.service';
+import { TaskBoardsService } from './tasks/task-boards.service';
+import { TaskCommentsService } from './tasks/task-comments.service';
+import { TaskItemsService } from './tasks/task-items.service';
+import { TaskMigrationService } from './tasks/task-migration.service';
 import { TasksBusService } from './tasks/tasks-bus.service';
+import { TasksStoreContext } from './tasks/tasks-store.context';
 import { TasksController } from './tasks/tasks.controller';
 import { TasksService } from './tasks/tasks.service';
 
@@ -23,6 +29,12 @@ import { TasksService } from './tasks/tasks.service';
   ],
   providers: [
     TasksBusService,
+    TasksStoreContext,
+    TaskAccountsService,
+    TaskBoardsService,
+    TaskCommentsService,
+    TaskItemsService,
+    TaskMigrationService,
     TasksService,
     SeasonsIntegrationService,
     MediaIntegrationService,
