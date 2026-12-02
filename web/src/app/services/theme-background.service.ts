@@ -8,7 +8,7 @@ import {
   getBoardBackgroundPattern,
   isBoardBackgroundActive,
   resolveDefaultBoardBackground,
-} from '@lemon/tasks-ui';
+} from '@lemon/tasks-ui/core';
 
 export const PROJECT_BG_STORAGE_KEY = 'lemon.tasks.projectBackground';
 export const BOARD_BG_STORAGE_PREFIX = 'lemon.tasks.boardBackground.';

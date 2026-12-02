@@ -6,26 +6,40 @@ import {
 } from '@lemon/tasks-sdk';
 import {
   CloudSelectOption,
-  CloudSelectTone,
   HeroAvatarStackItem,
 } from '@lemon/universe-ui';
+import {
+  resolveBasicHeroAvatarIcon,
+  resolveBasicHeroImageUrl,
+  towerToTone,
+} from './hero-avatar.utils';
 
-const HERO_SEED_BY_ID = new Map<string, ArenaActorCardDto>(
-  ACTORS_SEED.map((a) => [a.id, a]),
-);
-const HERO_SEED_BY_HANDLE = new Map<string, ArenaActorCardDto>(
-  ACTORS_SEED.map((a) => [a.handle.toLowerCase(), a]),
-);
+export { towerToTone } from './hero-avatar.utils';
+
+let cachedSeedById: Map<string, ArenaActorCardDto> | null = null;
+let cachedSeedByHandle: Map<string, ArenaActorCardDto> | null = null;
+
+function ensureSeedMaps(): {
+  byId: Map<string, ArenaActorCardDto>;
+  byHandle: Map<string, ArenaActorCardDto>;
+} {
+  if (!cachedSeedById || !cachedSeedByHandle) {
+    cachedSeedById = new Map(ACTORS_SEED.map((a) => [a.id, a]));
+    cachedSeedByHandle = new Map(ACTORS_SEED.map((a) => [a.handle.toLowerCase(), a]));
+  }
+  return { byId: cachedSeedById, byHandle: cachedSeedByHandle };
+}
 
 export function findHeroSeed(
   actorId?: string | null,
   handle?: string | null,
 ): ArenaActorCardDto | undefined {
-  if (actorId && HERO_SEED_BY_ID.has(actorId)) {
-    return HERO_SEED_BY_ID.get(actorId);
+  const { byId, byHandle } = ensureSeedMaps();
+  if (actorId && byId.has(actorId)) {
+    return byId.get(actorId);
   }
-  if (handle && HERO_SEED_BY_HANDLE.has(handle.toLowerCase())) {
-    return HERO_SEED_BY_HANDLE.get(handle.toLowerCase());
+  if (handle && byHandle.has(handle.toLowerCase())) {
+    return byHandle.get(handle.toLowerCase());
   }
   return undefined;
 }
@@ -39,8 +53,7 @@ export function resolveHeroAvatarIcon(
   if (clean) return clean;
   const seed = findHeroSeed(actorId, handle);
   if (seed?.avatarIcon) return seed.avatarIcon;
-  if (actorId?.startsWith('actor-')) return actorId.slice('actor-'.length);
-  return 'alexey';
+  return resolveBasicHeroAvatarIcon(avatarIcon, actorId, handle);
 }
 
 export function resolveHeroImageUrl(
@@ -48,26 +61,9 @@ export function resolveHeroImageUrl(
   actorId?: string | null,
   handle?: string | null,
 ): string | null {
-  const clean = imageUrl?.trim();
+  const clean = resolveBasicHeroImageUrl(imageUrl);
   if (clean) return clean;
   return findHeroSeed(actorId, handle)?.avatarImageUrl ?? null;
-}
-
-export function towerToTone(tower?: string | null): CloudSelectTone {
-  switch (tower?.toUpperCase()) {
-    case 'FIRE':
-      return 'amber';
-    case 'EARTH':
-      return 'emerald';
-    case 'WATER':
-      return 'indigo';
-    case 'AIR':
-      return 'default';
-    case 'GENESIS':
-      return 'violet';
-    default:
-      return 'default';
-  }
 }
 
 export function performerToStackItem(p: TaskPerformerView): HeroAvatarStackItem {

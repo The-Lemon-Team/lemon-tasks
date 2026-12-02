@@ -7,8 +7,8 @@ import {
   BoardBackgroundConfig,
   BoardBackgroundLayerComponent,
   TasksViewportSelectDirective,
-  accountToSelectOption,
-} from '@lemon/tasks-ui';
+  basicAccountToSelectOption,
+} from '@lemon/tasks-ui/core';
 import {
   applyThemeToDocument,
   getSystemThemeMode,
@@ -49,7 +49,7 @@ export class AppComponent implements OnInit, OnDestroy {
   readonly themePalette = signal<ThemePaletteId>('atom');
   readonly themeModePref = signal<'system' | ThemeMode>('system');
   readonly heroAccountOptions = computed<CloudSelectOption<string>[]>(() =>
-    this.api.accounts().map(accountToSelectOption),
+    this.api.accounts().map(basicAccountToSelectOption),
   );
   private readonly currentUrl = toSignal(
     this.router.events.pipe(

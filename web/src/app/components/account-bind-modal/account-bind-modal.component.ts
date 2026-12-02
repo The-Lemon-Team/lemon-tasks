@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { TasksModalOverlayDirective } from '@lemon/tasks-ui';
+import { TasksModalOverlayDirective } from '@lemon/tasks-ui/core';
 
 @Component({
   selector: 'app-account-bind-modal',

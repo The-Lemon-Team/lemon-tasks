@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TaskBoardColumn, TaskView } from '@lemon/tasks-sdk';
-import { TasksNativeDialogDirective } from '@lemon/tasks-ui';
+import { TasksNativeDialogDirective } from '@lemon/tasks-ui/core';
 
 interface EditableColumn {
   id: string;

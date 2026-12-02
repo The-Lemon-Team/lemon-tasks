@@ -1,6 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { TestBed } from '@angular/core/testing';
+import { DeferBlockBehavior, TestBed } from '@angular/core/testing';
 import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { AppComponent } from './app.component';
 import { routes } from './app.routes';
@@ -81,6 +81,7 @@ describe('AppComponent (Lemon Tasks Routing)', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [AppComponent],
+      deferBlockBehavior: DeferBlockBehavior.Playthrough,
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),

@@ -1,6 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { TestBed } from '@angular/core/testing';
+import { DeferBlockBehavior, TestBed } from '@angular/core/testing';
 import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { TaskBoardView, TaskDetailView, TaskTrackerAccountView, TaskView } from '@lemon/tasks-sdk';
 import { AppComponent } from './app.component';
@@ -185,6 +185,7 @@ describe('Lemon Tasks UX Improvements (DnD cursor, Popups, Routed Modal, Tasklis
     window.localStorage.removeItem(`${BOARD_BG_STORAGE_PREFIX}board-lemon-stack`);
     await TestBed.configureTestingModule({
       imports: [AppComponent],
+      deferBlockBehavior: DeferBlockBehavior.Playthrough,
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -290,6 +291,8 @@ describe('Lemon Tasks UX Improvements (DnD cursor, Popups, Routed Modal, Tasklis
 
     // Task detail request is issued immediately without waiting for board workspace
     const taskReq = httpMock.expectOne('/api/tasks/LT-1');
+    await fixture.whenStable();
+    fixture.detectChanges();
     const modalBeforeBoard = (fixture.nativeElement as HTMLElement).querySelector(
       '[data-test-id="task-detail-modal"]',
     ) as HTMLDialogElement;
@@ -449,6 +452,87 @@ describe('Lemon Tasks UX Improvements (DnD cursor, Popups, Routed Modal, Tasklis
     fixture.destroy();
   });
 
+  it('closes the add-column form on outside click, focus leaving outside, or Escape from any control', async () => {
+    const fixture = TestBed.createComponent(AppComponent);
+    await router.navigateByUrl('/boards/lemon-stack');
+    fixture.detectChanges();
+
+    flushMatch('/api/boards', [MOCK_BOARD]);
+    flushMatch('/api/accounts', MOCK_ACCOUNTS);
+    await fixture.whenStable();
+    flushMatch('/api/boards/lemon-stack', {
+      board: MOCK_BOARD,
+      tasks: [MOCK_TASK_1],
+      accounts: MOCK_ACCOUNTS,
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const rootEl = fixture.nativeElement as HTMLElement;
+    const getTrigger = () =>
+      rootEl.querySelector('[data-test-id="add-column-trigger-btn"]') as HTMLButtonElement | null;
+    const getInput = () =>
+      rootEl.querySelector('[data-test-id="add-column-title-input"]') as HTMLInputElement | null;
+
+    // 1. Open -> clicking a color button inside the form keeps it open -> Escape on that button closes & restores focus
+    getTrigger()!.click();
+    fixture.detectChanges();
+    expect(getInput()).toBeTruthy();
+
+    const colorBtn = rootEl.querySelector('button[aria-label="Изумрудный"]') as HTMLButtonElement;
+    expect(colorBtn).toBeTruthy();
+    colorBtn.focus();
+    colorBtn.click();
+    fixture.detectChanges();
+    expect(getInput()).toBeTruthy();
+
+    colorBtn.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+    expect(getInput()).toBeNull();
+    expect(getTrigger()).toBeTruthy();
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(document.activeElement).toBe(getTrigger());
+
+    // 2. Open -> drag starting inside input and releasing outside must NOT close -> outside click DOES close
+    getTrigger()!.click();
+    fixture.detectChanges();
+    const input = getInput()!;
+    const outsideColumn = rootEl.querySelector('[data-column-id="TODO"]') as HTMLElement;
+    expect(outsideColumn).toBeTruthy();
+
+    input.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    outsideColumn.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+    outsideColumn.click();
+    fixture.detectChanges();
+    expect(getInput()).toBeTruthy();
+
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    outsideColumn.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    outsideColumn.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+    outsideColumn.click();
+    fixture.detectChanges();
+    expect(getInput()).toBeNull();
+
+    // 3. Open -> document-level Escape (even when focus is not inside the form) closes it
+    getTrigger()!.click();
+    fixture.detectChanges();
+    expect(getInput()).toBeTruthy();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+    expect(getInput()).toBeNull();
+
+    // 4. Open -> focus moving to an external control closes it
+    getTrigger()!.click();
+    fixture.detectChanges();
+    const formEl = getInput()!.closest('form') as HTMLFormElement;
+    const externalBtn = rootEl.querySelector('[data-test-id="board-column-settings-btn"]') as HTMLButtonElement;
+    formEl.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: externalBtn }));
+    fixture.detectChanges();
+    expect(getInput()).toBeNull();
+
+    fixture.destroy();
+  });
+
   it('reuses landscape themes across the whole project while preserving individual board theme overrides', async () => {
     const fixture = TestBed.createComponent(AppComponent);
     await router.navigateByUrl('/boards');
@@ -468,6 +552,8 @@ describe('Lemon Tasks UX Improvements (DnD cursor, Popups, Routed Modal, Tasklis
       '[data-test-id="project-patterns-picker-trigger"]',
     ) as HTMLButtonElement;
     projectPickerBtn.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
     fixture.detectChanges();
 
     const mountainOpt = rootEl.querySelector(
@@ -497,6 +583,8 @@ describe('Lemon Tasks UX Improvements (DnD cursor, Popups, Routed Modal, Tasklis
       '[data-test-id="board-patterns-picker-trigger"]',
     ) as HTMLButtonElement;
     boardPickerBtn.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
     fixture.detectChanges();
 
     const cyberOpt = rootEl.querySelector(
@@ -531,6 +619,8 @@ describe('Lemon Tasks UX Improvements (DnD cursor, Popups, Routed Modal, Tasklis
     ) as HTMLButtonElement;
     expect(createBtn).toBeTruthy();
     createBtn.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
     fixture.detectChanges();
     await fixture.whenStable();
 
@@ -569,6 +659,7 @@ describe('Lemon Tasks UX Improvements (DnD cursor, Popups, Routed Modal, Tasklis
     titleInput.dispatchEvent(new Event('input'));
     fixture.detectChanges();
     await fixture.whenStable();
+    fixture.detectChanges();
 
     const submitBtn = modal.querySelector('[data-test-id="create-board-submit-btn"]') as HTMLButtonElement;
     expect(submitBtn.disabled).toBeFalse();

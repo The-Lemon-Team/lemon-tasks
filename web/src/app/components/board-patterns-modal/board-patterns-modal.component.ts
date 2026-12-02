@@ -12,7 +12,7 @@ import {
   getBoardBackgroundMood,
   getBoardBackgroundPattern,
   isBoardBackgroundActive,
-} from '@lemon/tasks-ui';
+} from '@lemon/tasks-ui/core';
 
 @Component({
   selector: 'app-board-patterns-modal',

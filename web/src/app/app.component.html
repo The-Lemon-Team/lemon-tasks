@@ -6,11 +6,13 @@
   "
 >
   @if (!isBoardWorkspace() && themeBg.isProjectBackgroundActive()) {
-    <lemon-board-background-layer
-      data-test-id="project-background-layer"
-      [config]="themeBg.projectBackground()"
-      class="fixed inset-0 z-0"
-    />
+    @defer (when !isBoardWorkspace() && themeBg.isProjectBackgroundActive()) {
+      <lemon-board-background-layer
+        data-test-id="project-background-layer"
+        [config]="themeBg.projectBackground()"
+        class="fixed inset-0 z-0"
+      />
+    }
   }
 
   <!-- Compact Trello-style Top Bar -->
@@ -175,28 +177,34 @@
     <router-outlet />
   </main>
 
-  @if (themeBg.projectModalOpen()) {
-    <app-board-patterns-modal
-      scope="project"
-      boardTitle="Весь проект Lemon Tasks"
-      [config]="themeBg.projectBackground()"
-      (configChange)="themeBg.setProjectBackground($event)"
-      (resetDefault)="themeBg.resetProjectBackground()"
-      (closed)="themeBg.projectModalOpen.set(false)"
-    />
+  @defer (when themeBg.projectModalOpen()) {
+    @if (themeBg.projectModalOpen()) {
+      <app-board-patterns-modal
+        scope="project"
+        boardTitle="Весь проект Lemon Tasks"
+        [config]="themeBg.projectBackground()"
+        (configChange)="themeBg.setProjectBackground($event)"
+        (resetDefault)="themeBg.resetProjectBackground()"
+        (closed)="themeBg.projectModalOpen.set(false)"
+      />
+    }
   }
 
-  @if (api.createBoardModalOpen()) {
-    <app-create-board-modal
-      (closed)="api.createBoardModalOpen.set(false)"
-      (submitted)="handleCreateBoard($event)"
-    />
+  @defer (when api.createBoardModalOpen()) {
+    @if (api.createBoardModalOpen()) {
+      <app-create-board-modal
+        (closed)="api.createBoardModalOpen.set(false)"
+        (submitted)="handleCreateBoard($event)"
+      />
+    }
   }
 
-  @if (api.bindAccountModalOpen()) {
-    <app-account-bind-modal
-      (closed)="api.bindAccountModalOpen.set(false)"
-      (submitted)="handleBindAccount($event)"
-    />
+  @defer (when api.bindAccountModalOpen()) {
+    @if (api.bindAccountModalOpen()) {
+      <app-account-bind-modal
+        (closed)="api.bindAccountModalOpen.set(false)"
+        (submitted)="handleBindAccount($event)"
+      />
+    }
   }
 </div>

@@ -1,6 +1,7 @@
 export * from './modal-overlay.directive';
 export * from './native-dialog-modal.directive';
 export * from './viewport-select.directive';
+export * from './hero-avatar.utils';
 export * from './hero-ui.helpers';
 export * from './hero-profile-hovercard.component';
 export * from './board-background.utils';

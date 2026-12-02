@@ -1,6 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { TestBed } from '@angular/core/testing';
+import { DeferBlockBehavior, TestBed } from '@angular/core/testing';
 import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import {
   BoardBackgroundConfig,
@@ -150,6 +150,7 @@ describe('Board Background Patterns Mode', () => {
   it('toggles patterns mode and selects cities/hills inside the board workspace page', async () => {
     await TestBed.configureTestingModule({
       imports: [AppComponent],
+      deferBlockBehavior: DeferBlockBehavior.Playthrough,
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -194,6 +195,8 @@ describe('Board Background Patterns Mode', () => {
 
     // Open picker modal and switch to City Skyline (URBAN_MINIMAL)
     pickerBtn.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
     fixture.detectChanges();
 
     const cityOption = rootEl.querySelector('[data-test-id="board-pattern-option-URBAN_MINIMAL"]') as HTMLButtonElement;

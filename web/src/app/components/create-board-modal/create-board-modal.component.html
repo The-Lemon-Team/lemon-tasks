@@ -239,7 +239,8 @@
         <label class="block">
           <span class="text-[11px] font-medium text-text-secondary">Название доски</span>
           <input
-            [(ngModel)]="title"
+            [ngModel]="title()"
+            (ngModelChange)="title.set($event)"
             name="title"
             required
             autofocus
@@ -354,7 +355,7 @@
         <button
           type="submit"
           data-test-id="create-board-submit-btn"
-          [disabled]="!title.trim()"
+          [disabled]="!title().trim()"
           class="rounded-lg bg-primary px-4 py-1.5 font-bold text-on-primary transition hover:opacity-90 disabled:opacity-40"
         >
           Создать

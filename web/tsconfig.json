@@ -20,7 +20,8 @@
     "lib": ["ES2022", "dom"],
     "paths": {
       "@lemon/tasks-sdk": ["../packages/tasks-sdk/src/index.ts"],
-      "@lemon/tasks-ui": ["./projects/tasks-ui/src/index.ts"]
+      "@lemon/tasks-ui": ["./projects/tasks-ui/src/index.ts"],
+      "@lemon/tasks-ui/core": ["./projects/tasks-ui/src/core.ts"]
     }
   },
   "angularCompilerOptions": {

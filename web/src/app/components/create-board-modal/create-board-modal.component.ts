@@ -20,7 +20,7 @@ import {
   TasksNativeDialogDirective,
   getBoardBackgroundMood,
   getBoardBackgroundPattern,
-} from '@lemon/tasks-ui';
+} from '@lemon/tasks-ui/core';
 import { ThemeBackgroundService } from '../../services/theme-background.service';
 
 interface DraftBoardColumn {
@@ -63,7 +63,7 @@ export class CreateBoardModalComponent {
   protected readonly textures = BOARD_PATTERN_TEXTURES;
   protected readonly moods = BOARD_BACKGROUND_MOODS;
 
-  title = '';
+  readonly title = signal<string>('');
   keyPrefix = '';
   description = '';
   timelineBoardId = 'board-global-day';
@@ -183,7 +183,8 @@ export class CreateBoardModalComponent {
   }
 
   submit(): void {
-    if (!this.title.trim()) return;
+    const cleanTitle = this.title().trim();
+    if (!cleanTitle) return;
     const validCols = this.columns()
       .filter((c) => c.title.trim().length > 0)
       .map((c, idx) => ({
@@ -193,7 +194,7 @@ export class CreateBoardModalComponent {
         order: idx,
       }));
     this.submitted.emit({
-      title: this.title.trim(),
+      title: cleanTitle,
       keyPrefix: this.keyPrefix.trim().toUpperCase() || undefined,
       description: this.description.trim() || undefined,
       timelineBoardId: this.timelineBoardId.trim() || undefined,
@@ -205,7 +206,7 @@ export class CreateBoardModalComponent {
   }
 
   private reset(): void {
-    this.title = '';
+    this.title.set('');
     this.keyPrefix = '';
     this.description = '';
     this.timelineBoardId = 'board-global-day';

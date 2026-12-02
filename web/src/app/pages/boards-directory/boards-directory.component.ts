@@ -2,10 +2,10 @@ import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, HostListener, inject, OnInit, signal } from '@angular/core';
 import { TaskBoardView, TaskTrackerAccountView } from '@lemon/tasks-sdk';
 import {
-  accountToStackItem,
-  resolveHeroAvatarIcon,
-  resolveHeroImageUrl,
-} from '@lemon/tasks-ui';
+  basicAccountToStackItem,
+  resolveBasicHeroAvatarIcon,
+  resolveBasicHeroImageUrl,
+} from '@lemon/tasks-ui/core';
 import {
   ActorAvatarComponent,
   HeroAvatarStackComponent,
@@ -86,15 +86,15 @@ export class BoardsDirectoryComponent implements OnInit {
   }
 
   readonly memberStack = computed<HeroAvatarStackItem[]>(() =>
-    this.api.accounts().map(accountToStackItem),
+    this.api.accounts().map(basicAccountToStackItem),
   );
 
   avatarIconFor(acc: TaskTrackerAccountView): string {
-    return resolveHeroAvatarIcon(acc.avatarIcon, acc.actorId, acc.handle);
+    return resolveBasicHeroAvatarIcon(acc.avatarIcon, acc.actorId, acc.handle);
   }
 
   avatarImageFor(acc: TaskTrackerAccountView): string | null {
-    return resolveHeroImageUrl(acc.avatarImageUrl, acc.actorId, acc.handle);
+    return resolveBasicHeroImageUrl(acc.avatarImageUrl);
   }
 
   readonly recentBoards = computed<TaskBoardView[]>(() => {

@@ -4,10 +4,10 @@ import { TaskBoardColumn, TaskKind, TaskPriority, TaskTrackerAccountView } from 
 import {
   TasksModalOverlayDirective,
   TasksViewportSelectDirective,
-  accountToSelectOption,
-  resolveHeroAvatarIcon,
-  resolveHeroImageUrl,
-} from '@lemon/tasks-ui';
+  basicAccountToSelectOption,
+  resolveBasicHeroAvatarIcon,
+  resolveBasicHeroImageUrl,
+} from '@lemon/tasks-ui/core';
 import {
   ActorAvatarComponent,
   CloudSelectOption,
@@ -78,15 +78,15 @@ export class CreateTaskModalComponent implements OnChanges {
 
   readonly todoAssigneeOptions = computed<CloudSelectOption<string>[]>(() => [
     { value: '', label: 'Без героя на пункт', emoji: '👤' },
-    ...this.accounts().map(accountToSelectOption),
+    ...this.accounts().map(basicAccountToSelectOption),
   ]);
 
   avatarIconFor(acc: TaskTrackerAccountView): string {
-    return resolveHeroAvatarIcon(acc.avatarIcon, acc.actorId, acc.handle);
+    return resolveBasicHeroAvatarIcon(acc.avatarIcon, acc.actorId, acc.handle);
   }
 
   avatarImageFor(acc: TaskTrackerAccountView): string | null {
-    return resolveHeroImageUrl(acc.avatarImageUrl, acc.actorId, acc.handle);
+    return resolveBasicHeroImageUrl(acc.avatarImageUrl);
   }
 
   ngOnChanges(): void {
