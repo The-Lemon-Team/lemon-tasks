@@ -1,0 +1,52 @@
+<div class="space-y-2">
+  @for (t of tasks(); track t.id) {
+    <div class="lemon-task-row flex w-full items-center justify-between gap-3 rounded-xl border border-tile-border bg-tile/95 px-4 py-2.5 text-left shadow-tile hover:border-primary/60">
+      <a
+        [routerLink]="['/boards', activeBoardRouteKey(), 'tasks', t.key || t.id]"
+        class="flex min-w-0 flex-1 items-center gap-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+      >
+        <span class="rounded border border-tile-border bg-tile-subtle px-2 py-0.5 font-mono text-xs font-bold text-primary">{{ t.key }}</span>
+        <span class="truncate text-xs font-bold text-text-main">{{ t.title }}</span>
+      </a>
+      <div class="flex shrink-0 items-center gap-2 text-[11px] text-text-muted">
+        <div
+          #listPerformersWrap
+          (pointerover)="onListPerformerInterest($event, t, false)"
+          (pointerleave)="heroBlur.emit()"
+          (focusin)="onListPerformerInterest($event, t, true)"
+          (focusout)="heroBlur.emit()"
+          class="inline-flex items-center"
+        >
+          <lemon-hero-avatar-stack
+            data-hero-interactive
+            [heroes]="performersToStack(t.performers)"
+            [maxVisible]="3"
+            [interactive]="true"
+            size="xs"
+            (heroClicked)="onListPerformerClicked($event, t, listPerformersWrap)"
+          />
+        </div>
+        <span>{{ t.status }}</span>
+        <span>· {{ t.priority }}</span>
+        @if (t.links.length > 0) {
+          <button
+            type="button"
+            (click)="openQuickPopup($event, t, 'LINKS')"
+            class="rounded border border-tile-border bg-tile-subtle px-1.5 py-0.5 text-[10px] hover:border-primary/60 hover:text-primary"
+            title="Связанные задачи"
+          >
+            🔗 {{ t.links.length }}
+          </button>
+        }
+        <button
+          type="button"
+          (click)="openQuickPopup($event, t, 'COMMENTS')"
+          class="rounded border border-tile-border bg-tile-subtle px-1.5 py-0.5 text-[10px] hover:border-primary/60 hover:text-primary"
+          title="Комментарии"
+        >
+          💬 {{ t.commentsCount }}
+        </button>
+      </div>
+    </div>
+  }
+</div>

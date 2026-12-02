@@ -9,7 +9,6 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import {
   TaskBoardColumn,
   TaskBoardView,
@@ -17,6 +16,7 @@ import {
   TaskTrackerAccountView,
   TaskView,
 } from '@lemon/tasks-sdk';
+import { BoardAddColumnCardComponent } from './board-add-column-card.component';
 import {
   BoardBackgroundConfig,
   isBoardBackgroundActive,
@@ -51,22 +51,13 @@ const COLUMN_DOT_CLASSES: Record<string, string> = {
   rose: 'bg-danger',
 };
 
-const QUICK_COLUMN_COLORS = [
-  { id: 'slate', label: 'Серый', dotClass: 'bg-text-muted' },
-  { id: 'sky', label: 'Голубой', dotClass: 'bg-info' },
-  { id: 'amber', label: 'Янтарный', dotClass: 'bg-warning' },
-  { id: 'indigo', label: 'Индиго', dotClass: 'bg-indigo-400' },
-  { id: 'emerald', label: 'Изумрудный', dotClass: 'bg-success' },
-  { id: 'rose', label: 'Розовый', dotClass: 'bg-danger' },
-] as const;
-
 @Component({
   selector: 'lemon-tasks-board',
   standalone: true,
   imports: [
-    FormsModule,
     TaskCardComponent,
     BoardBackgroundLayerComponent,
+    BoardAddColumnCardComponent,
     LemonDndContainerDirective,
     LemonDndItemDirective,
     LemonDndOverlayDirective,
@@ -118,10 +109,6 @@ export class TasksBoardComponent implements OnDestroy {
   readonly configureColumnsRequested = output<TaskBoardColumn | null>();
 
   protected readonly columnsContainerId = COLUMNS_CONTAINER_ID;
-  protected readonly quickColors = QUICK_COLUMN_COLORS;
-  readonly addingColumn = signal<boolean>(false);
-  readonly newColumnTitle = signal<string>('');
-  readonly newColumnColor = signal<string>('sky');
   readonly keyboardGrabbedColumnId = signal<string | null>(null);
   readonly keyboardDraftOrder = signal<string[] | null>(null);
   readonly liveAnnouncement = signal<string>('');
@@ -436,25 +423,6 @@ export class TasksBoardComponent implements OnDestroy {
 
   onHeroBlur(): void {
     this.heroBlur.emit();
-  }
-
-  openAddColumnForm(): void {
-    this.addingColumn.set(true);
-    this.newColumnTitle.set('');
-    this.newColumnColor.set('sky');
-  }
-
-  cancelAddColumn(): void {
-    this.addingColumn.set(false);
-    this.newColumnTitle.set('');
-  }
-
-  submitNewColumn(): void {
-    const clean = this.newColumnTitle().trim();
-    if (!clean) return;
-    this.columnAdded.emit({ title: clean, color: this.newColumnColor() });
-    this.addingColumn.set(false);
-    this.newColumnTitle.set('');
   }
 
   move(event: Event, taskId: string, status: string | null): void {

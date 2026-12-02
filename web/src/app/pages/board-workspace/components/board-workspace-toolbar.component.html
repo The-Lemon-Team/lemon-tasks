@@ -1,0 +1,154 @@
+<div class="relative z-20 shrink-0 border-b border-panel-border/80 bg-panel/95 px-3 py-1.5">
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <div class="flex flex-wrap items-center gap-2">
+      <nav aria-label="Breadcrumbs" class="breadcrumb text-xs">
+        <ol>
+          <li>
+            <a routerLink="/boards" class="font-semibold text-text-secondary underline-offset-2 hover:text-primary hover:underline">
+              Доски
+            </a>
+          </li>
+          @if (activeBoard(); as b) {
+            <li>
+              <a
+                [routerLink]="['/boards', b.slug || b.id]"
+                aria-current="page"
+                class="font-bold text-text-main"
+              >
+                {{ b.keyPrefix }} · {{ b.title }}
+              </a>
+            </li>
+          }
+        </ol>
+      </nav>
+
+      @if (boards().length > 1) {
+        <lemon-themed-select
+          [options]="boardSwitchOptions()"
+          [value]="activeBoardRouteKey()"
+          [searchable]="true"
+          [compact]="true"
+          [highlightActive]="true"
+          placeholder="Выбрать доску..."
+          searchPlaceholder="Найти доску..."
+          align="left"
+          panelWidthClass="w-72"
+          ariaLabel="Переключить доску"
+          (valueChange)="boardSwitch.emit($event)"
+        />
+      }
+
+      <nav class="flex flex-wrap items-center gap-1 text-[11px]">
+        <button
+          type="button"
+          (click)="viewModeChange.emit('BOARD')"
+          class="rounded-lg border px-2.5 py-1 font-bold transition"
+          [class]="viewMode() === 'BOARD' ? 'border-primary-border bg-primary-container text-primary' : 'border-tile-border bg-tile text-text-secondary hover:text-text-main'"
+        >
+          Доска
+        </button>
+        <button
+          type="button"
+          (click)="viewModeChange.emit('LIST')"
+          class="rounded-lg border px-2.5 py-1 font-bold transition"
+          [class]="viewMode() === 'LIST' ? 'border-primary-border bg-primary-container text-primary' : 'border-tile-border bg-tile text-text-secondary hover:text-text-main'"
+        >
+          Список ({{ filteredCount() }})
+        </button>
+        <button
+          type="button"
+          (click)="diaryOpened.emit()"
+          class="rounded-lg border px-2.5 py-1 font-bold transition"
+          [class]="viewMode() === 'DIARY' ? 'border-primary-border bg-primary-container text-primary' : 'border-tile-border bg-tile text-text-secondary hover:text-text-main'"
+        >
+          Дневник
+        </button>
+        <button
+          type="button"
+          (click)="seasonsOpened.emit()"
+          class="rounded-lg border px-2.5 py-1 font-bold transition"
+          [class]="viewMode() === 'SEASONS' ? 'border-primary-border bg-primary-container text-primary' : 'border-tile-border bg-tile text-text-secondary hover:text-text-main'"
+        >
+          Seasons
+        </button>
+      </nav>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-1.5 text-xs">
+      <div class="flex items-center gap-1.5">
+        <input
+          [ngModel]="searchQuery()"
+          (ngModelChange)="searchQueryChange.emit($event)"
+          placeholder="Поиск по ключу, названию или тегам..."
+          class="w-44 rounded-lg border border-control-border bg-control px-2.5 py-1 text-xs text-text-main placeholder:text-text-muted focus:border-primary focus:outline-none sm:w-52"
+        />
+        <lemon-themed-select
+          [options]="performerFilterOptions()"
+          [value]="performerFilter()"
+          [searchable]="true"
+          [clearable]="true"
+          [clearValue]="''"
+          [compact]="true"
+          [highlightActive]="true"
+          placeholder="Все исполнители"
+          searchPlaceholder="Найти героя..."
+          align="right"
+          panelWidthClass="w-72"
+          ariaLabel="Фильтр по исполнителю"
+          (valueChange)="performerFilterChange.emit($event || '')"
+        />
+      </div>
+
+      @if (activeBoard()) {
+        <button
+          type="button"
+          data-test-id="board-columns-config-trigger"
+          (click)="columnsConfigOpened.emit()"
+          class="inline-flex items-center gap-1 rounded-lg border border-control-border bg-control px-2.5 py-1 text-[11px] font-semibold text-text-main transition hover:border-control-border-hover hover:bg-control-hover"
+          title="Настроить и добавить списки задач доски"
+        >
+          <span aria-hidden="true">⚙</span>
+          <span>Списки</span>
+        </button>
+      }
+
+      <div class="flex items-center gap-0.5 rounded-lg border border-control-border bg-control p-0.5">
+        <button
+          type="button"
+          data-test-id="board-patterns-toggle"
+          (click)="patternsToggled.emit()"
+          [attr.aria-pressed]="isPatternsModeActive()"
+          class="inline-flex items-center justify-center whitespace-nowrap rounded-md px-2 py-1 text-[11px] font-bold transition"
+          [class]="
+            isPatternsModeActive()
+              ? 'bg-primary-container text-primary'
+              : 'text-text-secondary hover:bg-control-hover hover:text-text-main'
+          "
+          [title]="isPatternsModeActive() ? 'Отключить фоновые паттерны' : 'Включить фоновые паттерны'"
+        >
+          <span class="patterns-toggle-label">
+            <span>{{ isPatternsModeActive() ? '✦ Паттерны: Вкл' : 'Паттерны: Выкл' }}</span>
+          </span>
+        </button>
+        <button
+          type="button"
+          data-test-id="board-patterns-picker-trigger"
+          (click)="patternsModalOpened.emit()"
+          class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold text-text-main transition hover:bg-control-hover"
+          title="Выбрать индивидуальный фон доски (холмы, города, горы, сетка)"
+        >
+          <span aria-hidden="true">{{ activePatternMeta().icon }}</span>
+          <span>{{ isPatternsModeActive() ? activePatternMeta().shortName : 'Фон' }}</span>
+        </button>
+      </div>
+
+      <button
+        type="button"
+        (click)="createTaskClicked.emit()"
+        class="rounded-lg bg-primary px-3 py-1 text-xs font-bold text-on-primary shadow-sm transition hover:opacity-90"
+      >
+        + Задача
+      </button>
+    </div>
+  </div>
+</div>

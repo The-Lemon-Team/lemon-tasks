@@ -1,0 +1,75 @@
+<div class="w-[272px] shrink-0">
+  @if (addingColumn()) {
+    <form
+      #addColumnForm
+      (ngSubmit)="submitNewColumn()"
+      (keydown.escape)="onAddColumnEscape($event)"
+      (focusout)="onAddColumnFocusOut($event)"
+      class="rounded-xl border border-panel-border bg-panel/95 p-2.5 shadow-panel"
+    >
+      <input
+        #addColumnInput
+        type="text"
+        name="newColumnTitle"
+        [ngModel]="newColumnTitle()"
+        (ngModelChange)="newColumnTitle.set($event)"
+        data-test-id="add-column-title-input"
+        placeholder="Название списка (например, QA)..."
+        autofocus
+        class="w-full rounded-lg border border-control-border bg-control px-2.5 py-1.5 text-xs text-text-main placeholder:text-text-muted focus:border-primary focus:outline-none"
+      />
+      <div class="mt-2 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5" role="group" aria-label="Цвет списка">
+          @for (c of quickColors; track c.id) {
+            <button
+              type="button"
+              (click)="newColumnColor.set(c.id)"
+              [title]="c.label"
+              [attr.aria-label]="c.label"
+              class="inline-flex h-5 w-5 items-center justify-center rounded-full border transition"
+              [class]="newColumnColor() === c.id ? 'border-primary ring-2 ring-primary/35' : 'border-tile-border'"
+            >
+              <span class="h-2.5 w-2.5 rounded-full" [class]="c.dotClass"></span>
+            </button>
+          }
+        </div>
+        <button
+          type="button"
+          (click)="configureColumnsRequested.emit()"
+          class="text-[11px] font-medium text-text-muted underline-offset-2 hover:text-primary hover:underline"
+        >
+          Все списки
+        </button>
+      </div>
+      <div class="mt-2.5 flex items-center gap-1.5">
+        <button
+          type="submit"
+          data-test-id="add-column-submit-btn"
+          [disabled]="!newColumnTitle().trim()"
+          class="rounded-lg bg-primary px-3 py-1 text-xs font-bold text-on-primary transition hover:opacity-90 disabled:opacity-40"
+        >
+          Добавить список
+        </button>
+        <button
+          type="button"
+          data-test-id="add-column-cancel-btn"
+          (click)="cancelAddColumn(true)"
+          class="rounded-lg px-2 py-1 text-xs text-text-muted transition hover:bg-control-hover hover:text-text-main"
+        >
+          Отмена
+        </button>
+      </div>
+    </form>
+  } @else {
+    <button
+      #addColumnTrigger
+      type="button"
+      data-test-id="add-column-trigger-btn"
+      (click)="openAddColumnForm()"
+      class="flex w-full items-center gap-2 rounded-xl border border-dashed border-panel-border bg-panel/80 px-3 py-2.5 text-xs font-semibold text-text-secondary shadow-sm transition-colors duration-100 ease-out hover:border-primary/60 hover:bg-panel hover:text-text-main"
+    >
+      <span>+</span>
+      <span>Добавить список</span>
+    </button>
+  }
+</div>

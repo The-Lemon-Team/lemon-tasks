@@ -1,141 +1,26 @@
 <div class="flex min-h-0 flex-1 flex-col">
-  <!-- Compact Single-Row Trello Board Bar -->
-  <div class="relative z-20 shrink-0 border-b border-panel-border/80 bg-panel/95 px-3 py-1.5">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-      <!-- Left: Breadcrumb, Quick Board Switcher & View Modes -->
-      <div class="flex flex-wrap items-center gap-2">
-        <nav aria-label="Breadcrumbs" class="breadcrumb text-xs">
-          <ol>
-            <li>
-              <a routerLink="/boards" class="font-semibold text-text-secondary underline-offset-2 hover:text-primary hover:underline">
-                Доски
-              </a>
-            </li>
-            @if (api.activeBoard(); as b) {
-              <li>
-                <a
-                  [routerLink]="['/boards', b.slug || b.id]"
-                  aria-current="page"
-                  class="font-bold text-text-main"
-                >
-                  {{ b.keyPrefix }} · {{ b.title }}
-                </a>
-              </li>
-            }
-          </ol>
-        </nav>
-
-        @if (api.boards().length > 1) {
-          <lemon-themed-select
-            [options]="boardSwitchOptions()"
-            [value]="activeBoardRouteKey()"
-            [searchable]="true"
-            [compact]="true"
-            [highlightActive]="true"
-            placeholder="Выбрать доску..."
-            searchPlaceholder="Найти доску..."
-            align="left"
-            panelWidthClass="w-72"
-            ariaLabel="Переключить доску"
-            (valueChange)="switchBoard($event)"
-          />
-        }
-
-        <nav class="flex flex-wrap items-center gap-1 text-[11px]">
-          <button type="button" (click)="viewMode.set('BOARD')" class="rounded-lg border px-2.5 py-1 font-bold transition" [class]="viewMode() === 'BOARD' ? 'border-primary-border bg-primary-container text-primary' : 'border-tile-border bg-tile text-text-secondary hover:text-text-main'">
-            Доска
-          </button>
-          <button type="button" (click)="viewMode.set('LIST')" class="rounded-lg border px-2.5 py-1 font-bold transition" [class]="viewMode() === 'LIST' ? 'border-primary-border bg-primary-container text-primary' : 'border-tile-border bg-tile text-text-secondary hover:text-text-main'">
-            Список ({{ filteredTasks().length }})
-          </button>
-          <button type="button" (click)="openDiaryTab()" class="rounded-lg border px-2.5 py-1 font-bold transition" [class]="viewMode() === 'DIARY' ? 'border-primary-border bg-primary-container text-primary' : 'border-tile-border bg-tile text-text-secondary hover:text-text-main'">
-            Дневник
-          </button>
-          <button type="button" (click)="openSeasonsTab()" class="rounded-lg border px-2.5 py-1 font-bold transition" [class]="viewMode() === 'SEASONS' ? 'border-primary-border bg-primary-container text-primary' : 'border-tile-border bg-tile text-text-secondary hover:text-text-main'">
-            Seasons
-          </button>
-        </nav>
-      </div>
-
-      <!-- Right: Search, Performer Filter, Columns Config, Patterns & Add Task -->
-      <div class="flex flex-wrap items-center gap-1.5 text-xs">
-        <div class="flex items-center gap-1.5">
-          <input
-            [ngModel]="searchQuery()"
-            (ngModelChange)="searchQuery.set($event)"
-            placeholder="Поиск по ключу, названию или тегам..."
-            class="w-44 rounded-lg border border-control-border bg-control px-2.5 py-1 text-xs text-text-main placeholder:text-text-muted focus:border-primary focus:outline-none sm:w-52"
-          />
-          <lemon-themed-select
-            [options]="performerFilterOptions()"
-            [value]="performerFilter()"
-            [searchable]="true"
-            [clearable]="true"
-            [clearValue]="''"
-            [compact]="true"
-            [highlightActive]="true"
-            placeholder="Все исполнители"
-            searchPlaceholder="Найти героя..."
-            align="right"
-            panelWidthClass="w-72"
-            ariaLabel="Фильтр по исполнителю"
-            (valueChange)="performerFilter.set($event || '')"
-          />
-        </div>
-
-        @if (api.activeBoard()) {
-          <button
-            type="button"
-            data-test-id="board-columns-config-trigger"
-            (click)="openColumnsConfig(null)"
-            class="inline-flex items-center gap-1 rounded-lg border border-control-border bg-control px-2.5 py-1 text-[11px] font-semibold text-text-main transition hover:border-control-border-hover hover:bg-control-hover"
-            title="Настроить и добавить списки задач доски"
-          >
-            <span aria-hidden="true">⚙</span>
-            <span>Списки</span>
-          </button>
-        }
-
-        <div class="flex items-center gap-0.5 rounded-lg border border-control-border bg-control p-0.5">
-          <button
-            type="button"
-            data-test-id="board-patterns-toggle"
-            (click)="togglePatternsMode()"
-            [attr.aria-pressed]="isPatternsModeActive()"
-            class="inline-flex items-center justify-center whitespace-nowrap rounded-md px-2 py-1 text-[11px] font-bold transition"
-            [class]="
-              isPatternsModeActive()
-                ? 'bg-primary-container text-primary'
-                : 'text-text-secondary hover:bg-control-hover hover:text-text-main'
-            "
-            [title]="isPatternsModeActive() ? 'Отключить фоновые паттерны' : 'Включить фоновые паттерны'"
-          >
-            <span class="patterns-toggle-label">
-              <span>{{ isPatternsModeActive() ? '✦ Паттерны: Вкл' : 'Паттерны: Выкл' }}</span>
-            </span>
-          </button>
-          <button
-            type="button"
-            data-test-id="board-patterns-picker-trigger"
-            (click)="patternsModalOpen.set(true)"
-            class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold text-text-main transition hover:bg-control-hover"
-            title="Выбрать индивидуальный фон доски (холмы, города, горы, сетка)"
-          >
-            <span aria-hidden="true">{{ activePatternMeta().icon }}</span>
-            <span>{{ isPatternsModeActive() ? activePatternMeta().shortName : 'Фон' }}</span>
-          </button>
-        </div>
-
-        <button
-          type="button"
-          (click)="createTaskColumn.set(defaultCreateColumnId())"
-          class="rounded-lg bg-primary px-3 py-1 text-xs font-bold text-on-primary shadow-sm transition hover:opacity-90"
-        >
-          + Задача
-        </button>
-      </div>
-    </div>
-  </div>
+  <app-board-workspace-toolbar
+    [boards]="api.boards()"
+    [activeBoard]="api.activeBoard()"
+    [activeBoardRouteKey]="activeBoardRouteKey()"
+    [viewMode]="viewMode()"
+    [filteredCount]="filteredTasks().length"
+    [searchQuery]="searchQuery()"
+    [performerFilter]="performerFilter()"
+    [accounts]="api.accounts()"
+    [isPatternsModeActive]="isPatternsModeActive()"
+    [activePatternMeta]="activePatternMeta()"
+    (boardSwitch)="switchBoard($event)"
+    (viewModeChange)="viewMode.set($event)"
+    (diaryOpened)="openDiaryTab()"
+    (seasonsOpened)="openSeasonsTab()"
+    (searchQueryChange)="searchQuery.set($event)"
+    (performerFilterChange)="performerFilter.set($event)"
+    (columnsConfigOpened)="openColumnsConfig(null)"
+    (patternsToggled)="togglePatternsMode()"
+    (patternsModalOpened)="patternsModalOpen.set(true)"
+    (createTaskClicked)="createTaskColumn.set(defaultCreateColumnId())"
+  />
 
   <!-- Full-Screen Workspace Content -->
   @if (viewMode() === 'BOARD' && api.activeBoard(); as board) {
@@ -178,93 +63,35 @@
       }
       <div class="relative z-10 mx-auto max-w-[1100px]">
         @if (viewMode() === 'LIST') {
-          <div class="space-y-2">
-            @for (t of filteredTasks(); track t.id) {
-              <div class="lemon-task-row flex w-full items-center justify-between gap-3 rounded-xl border border-tile-border bg-tile/95 px-4 py-2.5 text-left shadow-tile hover:border-primary/60">
-                <a
-                  [routerLink]="['/boards', activeBoardRouteKey(), 'tasks', t.key || t.id]"
-                  class="flex min-w-0 flex-1 items-center gap-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                >
-                  <span class="rounded border border-tile-border bg-tile-subtle px-2 py-0.5 font-mono text-xs font-bold text-primary">{{ t.key }}</span>
-                  <span class="truncate text-xs font-bold text-text-main">{{ t.title }}</span>
-                </a>
-                <div class="flex shrink-0 items-center gap-2 text-[11px] text-text-muted">
-                  <div
-                    #listPerformersWrap
-                    (pointerover)="onListPerformerInterest($event, t, false)"
-                    (pointerleave)="onHeroBlur()"
-                    (focusin)="onListPerformerInterest($event, t, true)"
-                    (focusout)="onHeroBlur()"
-                    class="inline-flex items-center"
-                  >
-                    <lemon-hero-avatar-stack
-                      data-hero-interactive
-                      [heroes]="performersToStack(t.performers)"
-                      [maxVisible]="3"
-                      [interactive]="true"
-                      size="xs"
-                      (heroClicked)="onListPerformerClicked($event, t, listPerformersWrap)"
-                    />
-                  </div>
-                  <span>{{ t.status }}</span>
-                  <span>· {{ t.priority }}</span>
-                  @if (t.links.length > 0) {
-                    <button
-                      type="button"
-                      (click)="openListTaskQuickPopup($event, t, 'LINKS')"
-                      class="rounded border border-tile-border bg-tile-subtle px-1.5 py-0.5 text-[10px] hover:border-primary/60 hover:text-primary"
-                      title="Связанные задачи"
-                    >
-                      🔗 {{ t.links.length }}
-                    </button>
-                  }
-                  <button
-                    type="button"
-                    (click)="openListTaskQuickPopup($event, t, 'COMMENTS')"
-                    class="rounded border border-tile-border bg-tile-subtle px-1.5 py-0.5 text-[10px] hover:border-primary/60 hover:text-primary"
-                    title="Комментарии"
-                  >
-                    💬 {{ t.commentsCount }}
-                  </button>
-                </div>
-              </div>
-            }
-          </div>
+          @defer (when viewMode() === 'LIST') {
+            <app-board-list-view
+              [tasks]="filteredTasks()"
+              [accounts]="api.accounts()"
+              [activeBoardRouteKey]="activeBoardRouteKey()"
+              (quickPopupOpened)="openTaskQuickPopup($event.event, $event.tab)"
+              (heroInterested)="onHeroInterested($event)"
+              (heroBlur)="onHeroBlur()"
+            />
+          }
         }
 
         @if (viewMode() === 'DIARY' && api.activeDiary(); as diary) {
-          <lemon-hero-task-diary
-            [diary]="diary"
-            (taskClicked)="openTaskRoute($event)"
-            (commentsClicked)="openTaskQuickPopup($event, 'COMMENTS')"
-          />
+          @defer (when viewMode() === 'DIARY') {
+            <lemon-hero-task-diary
+              [diary]="diary"
+              (taskClicked)="openTaskRoute($event)"
+              (commentsClicked)="openTaskQuickPopup($event, 'COMMENTS')"
+            />
+          }
         }
 
-        @if (viewMode() === 'SEASONS' && api.seasonsOverview(); as ov) {
-          <section class="rounded-2xl border border-panel-border bg-panel/95 p-4 text-xs shadow-panel">
-            <header class="flex items-center justify-between border-b border-tile-border pb-3">
-              <div>
-                <h2 class="text-sm font-bold text-text-main">Обзор задач для Lemon Seasons (feed-app)</h2>
-                <p class="text-text-secondary">Stream: {{ ov.streamSlug }} · Feed: {{ ov.feedSlug }}</p>
-              </div>
-              <span class="rounded-full border px-2.5 py-0.5 text-[10px] font-bold" [class]="ov.connected ? 'border-success/40 bg-success/15 text-success' : 'border-tile-border bg-tile-muted text-text-muted'">
-                {{ ov.connected ? 'Seasons Connected' : 'Local Projection' }}
-              </span>
-            </header>
-            <div class="mt-3 grid gap-2.5 md:grid-cols-2">
-              @for (item of ov.projectedNotes; track item.taskId) {
-                <a [routerLink]="['/boards', activeBoardRouteKey(), 'tasks', item.key || item.taskId]" class="lemon-task-row block rounded-xl border border-tile-border bg-tile p-3 shadow-tile hover:border-primary/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
-                  <div class="flex items-center justify-between gap-2">
-                    <span class="font-bold text-primary">{{ item.title }}</span>
-                    <span class="rounded border border-tile-border bg-tile-subtle px-2 py-0.5 text-[10px] text-text-secondary">{{ item.status }}</span>
-                  </div>
-                  <div class="mt-1 text-[11px] text-text-secondary">
-                    Исполнители: {{ item.performers.join(', ') || '—' }} · Чек-лист: {{ item.todoStats.completed }}/{{ item.todoStats.total }}
-                  </div>
-                </a>
-              }
-            </div>
-          </section>
+        @if (viewMode() === 'SEASONS') {
+          @defer (when viewMode() === 'SEASONS') {
+            <app-board-seasons-overview
+              [overview]="api.seasonsOverview()"
+              [activeBoardRouteKey]="activeBoardRouteKey()"
+            />
+          }
         }
       </div>
     </div>
@@ -274,38 +101,40 @@
   <router-outlet />
 
   <!-- Routed Task Detail Modal -->
-  @if (activeModalTaskId()) {
-    <app-task-detail-modal
-      [task]="activeModalTask()"
-      [loading]="modalTaskLoading()"
-      [error]="modalTaskError()"
-      [boardTitle]="activeTaskBoardTitle()"
-      [columns]="activeTaskColumns()"
-      [allTasks]="api.tasks()"
-      [accounts]="api.accounts()"
-      [activeAccount]="api.activeAccount()"
-      [assigningPerformer]="assigningPerformer()"
-      (closed)="closeTaskModal()"
-      (taskSaved)="handleModalSaveTask($event)"
-      (taskDeleted)="handleModalDeleteTask($event)"
-      (performerAssigned)="handleModalAssignPerformer($event)"
-      (performerRemoved)="handleModalRemovePerformer($event)"
-      (heroInterested)="onHeroInterested($event)"
-      (heroBlur)="onHeroBlur()"
-      (todoToggled)="handleToggleTodo($event)"
-      (todoAdded)="handleModalAddTodo($event)"
-      (linkAdded)="handleModalAddLink($event)"
-      (linkRemoved)="handleModalRemoveLink($event)"
-      (linkedTaskSelected)="openLinkedTaskRoute($event)"
-      (mediaUploaded)="handleModalUploadMedia($event)"
-      (commentAdded)="handleModalAddComment($event)"
-      (commentLiked)="api.toggleCommentLike($event)"
-      (commentPinned)="api.toggleCommentPin($event.commentId, $event.isPinned)"
-      (commentDeleted)="api.deleteComment($event)"
-      (seasonsSynced)="handleModalSyncSeasons($event)"
-      (impulseTriggered)="handleModalTriggerImpulse($event)"
-      (timelineShared)="handleModalShareTimeline($event)"
-    />
+  @defer (when activeModalTaskId()) {
+    @if (activeModalTaskId()) {
+      <app-task-detail-modal
+        [task]="activeModalTask()"
+        [loading]="modalTaskLoading()"
+        [error]="modalTaskError()"
+        [boardTitle]="activeTaskBoardTitle()"
+        [columns]="activeTaskColumns()"
+        [allTasks]="api.tasks()"
+        [accounts]="api.accounts()"
+        [activeAccount]="api.activeAccount()"
+        [assigningPerformer]="assigningPerformer()"
+        (closed)="closeTaskModal()"
+        (taskSaved)="handleModalSaveTask($event)"
+        (taskDeleted)="handleModalDeleteTask($event)"
+        (performerAssigned)="handleModalAssignPerformer($event)"
+        (performerRemoved)="handleModalRemovePerformer($event)"
+        (heroInterested)="onHeroInterested($event)"
+        (heroBlur)="onHeroBlur()"
+        (todoToggled)="handleToggleTodo($event)"
+        (todoAdded)="handleModalAddTodo($event)"
+        (linkAdded)="handleModalAddLink($event)"
+        (linkRemoved)="handleModalRemoveLink($event)"
+        (linkedTaskSelected)="openLinkedTaskRoute($event)"
+        (mediaUploaded)="handleModalUploadMedia($event)"
+        (commentAdded)="handleModalAddComment($event)"
+        (commentLiked)="api.toggleCommentLike($event)"
+        (commentPinned)="api.toggleCommentPin($event.commentId, $event.isPinned)"
+        (commentDeleted)="api.deleteComment($event)"
+        (seasonsSynced)="handleModalSyncSeasons($event)"
+        (impulseTriggered)="handleModalTriggerImpulse($event)"
+        (timelineShared)="handleModalShareTimeline($event)"
+      />
+    }
   }
 
   <!-- Card Quick Popup for Comments & Linked Tasks (anchored non-blocking top-layer popover) -->
@@ -323,48 +152,54 @@
   }
 
   <!-- Configure Board Tasklists Modal -->
-  @if (columnsModalOpen() && api.activeBoard(); as board) {
-    <app-board-columns-modal
-      [boardTitle]="board.title"
-      [columns]="board.columns"
-      [tasks]="api.tasks()"
-      [focusColumnId]="focusedColumnId()"
-      (saved)="handleSaveColumns($event)"
-      (closed)="columnsModalOpen.set(false); focusedColumnId.set(null)"
-    />
+  @defer (when columnsModalOpen()) {
+    @if (columnsModalOpen() && api.activeBoard(); as board) {
+      <app-board-columns-modal
+        [boardTitle]="board.title"
+        [columns]="board.columns"
+        [tasks]="api.tasks()"
+        [focusColumnId]="focusedColumnId()"
+        (saved)="handleSaveColumns($event)"
+        (closed)="columnsModalOpen.set(false); focusedColumnId.set(null)"
+      />
+    }
   }
 
   <!-- Create Task Modal -->
-  @if (createTaskColumn(); as colStatus) {
-    <app-create-task-modal
-      [boardId]="api.activeBoardId()"
-      [defaultStatus]="colStatus"
-      [columns]="api.activeBoard()?.columns ?? []"
-      [accounts]="api.accounts()"
-      [activeAccountId]="api.activeAccountId()"
-      (closed)="createTaskColumn.set(null)"
-      (submitted)="handleCreateTask($event)"
-    />
+  @defer (when createTaskColumn()) {
+    @if (createTaskColumn(); as colStatus) {
+      <app-create-task-modal
+        [boardId]="api.activeBoardId()"
+        [defaultStatus]="colStatus"
+        [columns]="api.activeBoard()?.columns ?? []"
+        [accounts]="api.accounts()"
+        [activeAccountId]="api.activeAccountId()"
+        (closed)="createTaskColumn.set(null)"
+        (submitted)="handleCreateTask($event)"
+      />
+    }
   }
 
   <!-- Individual Board Patterns & Themes Modal -->
-  @if (patternsModalOpen()) {
-    <app-board-patterns-modal
-      scope="board"
-      [boardTitle]="api.activeBoard()?.title ?? 'Доска'"
-      [hasIndividualOverride]="hasIndividualBoardTheme()"
-      [config]="boardBackground()"
-      (configChange)="updateBoardBackground($event)"
-      (applyToProject)="applyBoardThemeToProject($event)"
-      (resetDefault)="resetBoardBackground()"
-      (closed)="patternsModalOpen.set(false)"
-    />
+  @defer (when patternsModalOpen()) {
+    @if (patternsModalOpen()) {
+      <app-board-patterns-modal
+        scope="board"
+        [boardTitle]="api.activeBoard()?.title ?? 'Доска'"
+        [hasIndividualOverride]="hasIndividualBoardTheme()"
+        [config]="boardBackground()"
+        (configChange)="updateBoardBackground($event)"
+        (applyToProject)="applyBoardThemeToProject($event)"
+        (resetDefault)="resetBoardBackground()"
+        (closed)="patternsModalOpen.set(false)"
+      />
+    }
   }
 
   <!-- Shared Top-Layer Hero Profile Hovercard (on avatar focus/hover/click) -->
   <lemon-hero-profile-hovercard
-    [profile]="heroHovercard()?.profile ?? null"
-    [anchorEl]="heroHovercard()?.anchorEl ?? null"
+    [profile]="heroHovercardCtrl.state()?.profile ?? null"
+    [anchorEl]="heroHovercardCtrl.state()?.anchorEl ?? null"
     (hoveredChange)="onHeroHovercardHoveredChange($event)"
     (filterByHero)="onFilterByHeroProfile($event)"
     (openHeroDiary)="onOpenHeroProfileDiary($event)"

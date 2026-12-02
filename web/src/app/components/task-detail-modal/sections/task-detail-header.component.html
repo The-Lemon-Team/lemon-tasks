@@ -1,0 +1,60 @@
+<header
+  data-test-id="task-modal-header"
+  class="relative shrink-0 border-b border-tile-border bg-tile-subtle/80"
+  [class]="coverImage() ? 'px-4 pb-2.5 pt-2' : 'px-4 py-2'"
+>
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <div class="flex min-w-0 items-center gap-2">
+      @if (boardTitle(); as bTitle) {
+        <span class="truncate text-[11px] font-semibold text-text-secondary">
+          {{ bTitle }}
+        </span>
+      }
+    </div>
+
+    <div class="flex shrink-0 items-center gap-1 text-[11px]">
+      <button
+        type="button"
+        (click)="closed.emit()"
+        class="rounded-md px-2 py-1 font-medium text-text-secondary transition hover:bg-control-hover hover:text-text-main"
+        title="Вернуться к доске"
+      >
+        ← Назад к доске
+      </button>
+      <button
+        type="button"
+        (click)="editingToggle.emit()"
+        class="rounded-md border border-control-border bg-control px-2 py-1 font-semibold text-text-main transition hover:bg-control-hover"
+      >
+        {{ editing() ? 'Готово' : 'Изменить' }}
+      </button>
+      <button
+        type="button"
+        (click)="deleted.emit()"
+        title="Удалить задачу"
+        aria-label="Удалить задачу"
+        class="rounded-md border border-danger/30 bg-danger/10 px-2 py-1 font-semibold text-danger transition hover:bg-danger/20"
+      >
+        Удалить
+      </button>
+      <button
+        type="button"
+        (click)="closed.emit()"
+        aria-label="Закрыть"
+        class="inline-flex h-7 w-7 items-center justify-center rounded-md text-text-muted transition hover:bg-control-hover hover:text-text-main"
+      >
+        ✕
+      </button>
+    </div>
+  </div>
+
+  @if (coverImage(); as cover) {
+    <div class="mt-2 flex h-24 justify-center overflow-hidden rounded-lg border border-tile-border/80 bg-canvas/70">
+      <img
+        [src]="cover.thumbnailUrl || cover.url"
+        [alt]="cover.filename || taskTitle()"
+        class="h-full max-w-full object-contain"
+      />
+    </div>
+  }
+</header>

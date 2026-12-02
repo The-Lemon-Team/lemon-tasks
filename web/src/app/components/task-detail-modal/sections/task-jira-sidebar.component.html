@@ -1,0 +1,251 @@
+<section
+  aria-label="Сведения о задаче"
+  data-test-id="task-jira-sidebar"
+  class="lemon-jira-accordion text-xs"
+  [class.border-t]="hasTopDivider()"
+  [class.border-tile-border]="hasTopDivider()"
+  [class.pt-3]="hasTopDivider()"
+>
+  <!-- Details Section -->
+  <details open class="lemon-jira-section" data-test-id="task-section-details">
+    <summary><span>Детали</span></summary>
+    <div class="mt-2 grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-x-2 gap-y-2 pl-4">
+      <span class="text-[11px] text-text-muted">Ключ:</span>
+      <div class="min-w-0">
+        <span
+          data-test-id="task-modal-key"
+          class="inline-flex rounded border border-primary-border bg-primary-container px-1.5 py-0.5 font-mono text-[10px] font-bold text-primary"
+        >
+          {{ task().key }}
+        </span>
+      </div>
+
+      <label for="task-detail-status" class="text-[11px] text-text-muted">Статус:</label>
+      <div class="min-w-0">
+        @if (columns().length > 0) {
+          <select
+            id="task-detail-status"
+            aria-label="Список задачи"
+            data-test-id="task-modal-status-select"
+            [ngModel]="task().status"
+            (ngModelChange)="quickMoveStatus($event)"
+            class="w-full max-w-[180px] cursor-pointer truncate rounded-md border border-control-border bg-control px-2 py-1 text-[11px] font-bold text-text-main transition hover:border-control-border-hover focus:border-primary focus:outline-none"
+          >
+            @for (c of columns(); track c.id) {
+              <option [value]="c.id">{{ c.title }}</option>
+            }
+          </select>
+        } @else {
+          <span class="inline-flex rounded-md border border-tile-border bg-tile px-2 py-0.5 text-[11px] font-bold text-text-secondary">
+            {{ task().status }}
+          </span>
+        }
+      </div>
+
+      <label for="task-detail-priority" class="text-[11px] text-text-muted">Приоритет:</label>
+      <div class="min-w-0">
+        <select
+          id="task-detail-priority"
+          aria-label="Приоритет задачи"
+          data-test-id="task-modal-priority-select"
+          [ngModel]="task().priority"
+          (ngModelChange)="quickChangePriority($event)"
+          class="cursor-pointer rounded border border-info/30 bg-info/10 px-1.5 py-0.5 text-[10px] font-bold text-info transition hover:border-info/50 focus:border-primary focus:outline-none"
+        >
+          <option value="LOW">LOW</option>
+          <option value="MEDIUM">MEDIUM</option>
+          <option value="HIGH">HIGH</option>
+          <option value="CRITICAL">CRITICAL</option>
+        </select>
+      </div>
+
+      <label for="task-detail-kind" class="text-[11px] text-text-muted">Тип:</label>
+      <div class="min-w-0">
+        <select
+          id="task-detail-kind"
+          aria-label="Тип задачи"
+          data-test-id="task-modal-kind-select"
+          [ngModel]="task().taskKind"
+          (ngModelChange)="quickChangeTaskKind($event)"
+          class="cursor-pointer rounded border border-control-border bg-control px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase text-text-secondary transition hover:border-control-border-hover hover:text-text-main focus:border-primary focus:outline-none"
+        >
+          @for (kind of taskKindOptions; track kind) {
+            <option [value]="kind">{{ kind }}</option>
+          }
+        </select>
+      </div>
+
+      <span class="self-start pt-0.5 text-[11px] text-text-muted">Метки:</span>
+      <div class="min-w-0 space-y-1.5">
+        <div class="flex flex-wrap items-center gap-1">
+          @for (tag of task().tags; track tag) {
+            <span class="inline-flex items-center gap-1 rounded border border-tile-border bg-tile px-1.5 py-0.5 text-[10px] font-medium text-text-secondary">
+              <span>#{{ tag }}</span>
+              <button
+                type="button"
+                (click)="removeTag(tag)"
+                [attr.aria-label]="'Удалить метку ' + tag"
+                class="text-text-muted transition hover:text-danger"
+              >
+                ✕
+              </button>
+            </span>
+          } @empty {
+            @if (!addingTag()) {
+              <span class="text-[11px] text-text-muted">Нет</span>
+            }
+          }
+          @if (!addingTag()) {
+            <button
+              type="button"
+              data-test-id="task-add-tag-trigger"
+              (click)="addingTag.set(true)"
+              class="rounded border border-dashed border-control-border px-1.5 py-0.5 text-[10px] font-semibold text-primary transition hover:border-primary/60 hover:bg-primary-container/50"
+            >
+              + Метка
+            </button>
+          }
+        </div>
+        @if (addingTag()) {
+          <div class="flex items-center gap-1">
+            <input
+              type="text"
+              [(ngModel)]="newTag"
+              (keyup.enter)="addTag()"
+              (keyup.escape)="addingTag.set(false); newTag = ''"
+              aria-label="Новая метка"
+              placeholder="метка..."
+              class="min-w-0 flex-1 rounded border border-control-border bg-control px-1.5 py-0.5 text-[11px] text-text-main focus:border-primary focus:outline-none"
+            />
+            <button
+              type="button"
+              (click)="addTag()"
+              [disabled]="!newTag.trim()"
+              class="rounded bg-primary px-2 py-0.5 text-[10px] font-bold text-on-primary disabled:opacity-40"
+            >
+              OK
+            </button>
+            <button
+              type="button"
+              (click)="addingTag.set(false); newTag = ''"
+              aria-label="Отменить добавление метки"
+              class="rounded px-1 py-0.5 text-[10px] text-text-muted hover:text-text-main"
+            >
+              ✕
+            </button>
+          </div>
+        }
+      </div>
+    </div>
+  </details>
+
+  <!-- People Section -->
+  <details open class="lemon-jira-section" data-test-id="task-section-people">
+    <summary><span>Люди</span></summary>
+    <div class="mt-2 grid grid-cols-[6.5rem_minmax(0,1fr)] items-start gap-x-2 gap-y-2 pl-4">
+      <span class="pt-0.5 text-[11px] text-text-muted">Исполнители:</span>
+      <div class="min-w-0 space-y-1">
+        @if (task().performers.length > 0) {
+          <div class="flex flex-col gap-1">
+            @for (p of task().performers; track p.accountId) {
+              <button
+                type="button"
+                (pointerenter)="onPerformerChipInterest($event, p, false)"
+                (pointerleave)="heroBlur.emit()"
+                (focus)="onPerformerChipInterest($event, p, true)"
+                (blur)="heroBlur.emit()"
+                (click)="onPerformerChipInterest($event, p, true)"
+                class="inline-flex min-w-0 items-center gap-1.5 rounded text-left text-[11px] text-text-main transition hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+              >
+                <lemon-actor-avatar
+                  [avatar]="performerAvatarIcon(p)"
+                  [imageUrl]="performerAvatarImage(p)"
+                  [displayName]="p.displayName"
+                  containerClass="h-4 w-4 shrink-0 rounded-full border border-tile-border"
+                />
+                <span class="truncate font-medium">{{ p.displayName }}</span>
+              </button>
+            }
+          </div>
+        } @else {
+          <div class="text-[11px] text-text-muted">Не назначены</div>
+        }
+        @if (canAssignToMe()) {
+          <button
+            type="button"
+            data-test-id="task-assign-to-me-btn"
+            (click)="assignToMe()"
+            [disabled]="assigningPerformer()"
+            class="text-[11px] font-medium text-primary underline-offset-2 transition hover:underline disabled:opacity-50"
+          >
+            Назначить меня
+          </button>
+        }
+      </div>
+
+      <span class="pt-0.5 text-[11px] text-text-muted">Автор:</span>
+      <div class="min-w-0">
+        @if (reporterAccount(); as reporter) {
+          <div class="inline-flex min-w-0 items-center gap-1.5 text-[11px] text-text-main">
+            <lemon-actor-avatar
+              [avatar]="accountAvatarIcon(reporter)"
+              [imageUrl]="accountAvatarImage(reporter)"
+              [displayName]="reporter.displayName"
+              containerClass="h-4 w-4 shrink-0 rounded-full border border-tile-border"
+            />
+            <span class="truncate font-medium">{{ reporter.displayName }}</span>
+          </div>
+        } @else {
+          <span class="text-[11px] text-text-muted">Не указан</span>
+        }
+      </div>
+    </div>
+  </details>
+
+  <!-- Dates Section -->
+  <details open class="lemon-jira-section" data-test-id="task-section-dates">
+    <summary><span>Даты</span></summary>
+    <div class="mt-2 grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-x-2 gap-y-1.5 pl-4">
+      <span class="text-[11px] text-text-muted">Создана:</span>
+      <time
+        [attr.datetime]="task().createdAt"
+        [title]="formatAbsoluteDate(task().createdAt)"
+        class="text-[11px] font-medium text-text-main"
+      >
+        {{ formatRelativeDate(task().createdAt) }}
+      </time>
+
+      <span class="text-[11px] text-text-muted">Обновлена:</span>
+      <time
+        [attr.datetime]="task().updatedAt"
+        [title]="formatAbsoluteDate(task().updatedAt)"
+        class="text-[11px] font-medium text-text-main"
+      >
+        {{ formatRelativeDate(task().updatedAt) }}
+      </time>
+
+      <label for="task-detail-due-date" class="text-[11px] text-text-muted">Срок:</label>
+      <div class="min-w-0">
+        <input
+          id="task-detail-due-date"
+          data-test-id="task-modal-due-date-input"
+          type="date"
+          [ngModel]="toDateInputValue(task().dueDate)"
+          (ngModelChange)="quickChangeDueDate($event)"
+          class="rounded border border-control-border bg-control px-1.5 py-0.5 text-[11px] text-text-main transition hover:border-control-border-hover focus:border-primary focus:outline-none"
+        />
+      </div>
+
+      @if (task().completedAt; as completedAt) {
+        <span class="text-[11px] text-text-muted">Завершена:</span>
+        <time
+          [attr.datetime]="completedAt"
+          [title]="formatAbsoluteDate(completedAt)"
+          class="text-[11px] font-medium text-success"
+        >
+          {{ formatRelativeDate(completedAt) }}
+        </time>
+      }
+    </div>
+  </details>
+</section>

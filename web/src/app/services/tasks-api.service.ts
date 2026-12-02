@@ -446,92 +446,71 @@ export class TasksApiService {
     return updated;
   }
 
-  async linkTask(taskId: string, targetTaskId: string, linkType: TaskLinkType, note?: string): Promise<TaskDetailView> {
+  private async mutateAndRefreshTaskDetail(
+    taskId: string | undefined,
+    request$: ReturnType<HttpClient['post']>,
+  ): Promise<TaskDetailView | null> {
     this.skipSseRefreshUntil = Date.now() + 800;
-    await firstValueFrom(
+    await firstValueFrom(request$);
+    const targetId = taskId ?? this.selectedTask()?.id;
+    if (!targetId) return null;
+    const detail = await this.fetchTaskDetail(targetId);
+    if (this.selectedTask()?.id === detail.id) {
+      this.selectedTask.set(detail);
+    }
+    return detail;
+  }
+
+  async linkTask(taskId: string, targetTaskId: string, linkType: TaskLinkType, note?: string): Promise<TaskDetailView> {
+    return (await this.mutateAndRefreshTaskDetail(
+      taskId,
       this.http.post(`${this.apiBase}/tasks/${encodeURIComponent(taskId)}/links`, {
         targetTaskId,
         linkType,
         note,
       }),
-    );
-    const detail = await this.fetchTaskDetail(taskId);
-    if (this.selectedTask()?.id === detail.id) {
-      this.selectedTask.set(detail);
-    }
-    return detail;
+    ))!;
   }
 
   async unlinkTask(taskId: string, linkId: string): Promise<TaskDetailView> {
-    this.skipSseRefreshUntil = Date.now() + 800;
-    await firstValueFrom(
+    return (await this.mutateAndRefreshTaskDetail(
+      taskId,
       this.http.delete(`${this.apiBase}/tasks/${encodeURIComponent(taskId)}/links/${encodeURIComponent(linkId)}`),
-    );
-    const detail = await this.fetchTaskDetail(taskId);
-    if (this.selectedTask()?.id === detail.id) {
-      this.selectedTask.set(detail);
-    }
-    return detail;
+    ))!;
   }
 
   async addComment(taskId: string, body: string, parentCommentId?: string): Promise<TaskDetailView> {
-    this.skipSseRefreshUntil = Date.now() + 800;
-    await firstValueFrom(
+    return (await this.mutateAndRefreshTaskDetail(
+      taskId,
       this.http.post(`${this.apiBase}/tasks/${encodeURIComponent(taskId)}/comments`, {
         authorAccountId: this.activeAccountId(),
         body,
         parentCommentId,
       }),
-    );
-    const detail = await this.fetchTaskDetail(taskId);
-    if (this.selectedTask()?.id === detail.id) {
-      this.selectedTask.set(detail);
-    }
-    return detail;
+    ))!;
   }
 
   async toggleCommentLike(commentId: string, taskId?: string): Promise<TaskDetailView | null> {
-    this.skipSseRefreshUntil = Date.now() + 800;
-    await firstValueFrom(
+    return this.mutateAndRefreshTaskDetail(
+      taskId,
       this.http.post(`${this.apiBase}/comments/${encodeURIComponent(commentId)}/like`, {
         accountId: this.activeAccountId(),
       }),
     );
-    const targetId = taskId ?? this.selectedTask()?.id;
-    if (!targetId) return null;
-    const detail = await this.fetchTaskDetail(targetId);
-    if (this.selectedTask()?.id === detail.id) {
-      this.selectedTask.set(detail);
-    }
-    return detail;
   }
 
   async toggleCommentPin(commentId: string, isPinned: boolean, taskId?: string): Promise<TaskDetailView | null> {
-    this.skipSseRefreshUntil = Date.now() + 800;
-    await firstValueFrom(
+    return this.mutateAndRefreshTaskDetail(
+      taskId,
       this.http.patch(`${this.apiBase}/comments/${encodeURIComponent(commentId)}`, { isPinned }),
     );
-    const targetId = taskId ?? this.selectedTask()?.id;
-    if (!targetId) return null;
-    const detail = await this.fetchTaskDetail(targetId);
-    if (this.selectedTask()?.id === detail.id) {
-      this.selectedTask.set(detail);
-    }
-    return detail;
   }
 
   async deleteComment(commentId: string, taskId?: string): Promise<TaskDetailView | null> {
-    this.skipSseRefreshUntil = Date.now() + 800;
-    await firstValueFrom(
+    return this.mutateAndRefreshTaskDetail(
+      taskId,
       this.http.delete(`${this.apiBase}/comments/${encodeURIComponent(commentId)}`),
     );
-    const targetId = taskId ?? this.selectedTask()?.id;
-    if (!targetId) return null;
-    const detail = await this.fetchTaskDetail(targetId);
-    if (this.selectedTask()?.id === detail.id) {
-      this.selectedTask.set(detail);
-    }
-    return detail;
   }
 
   async uploadMedia(file: File, caption?: string): Promise<TaskMediaAttachment> {

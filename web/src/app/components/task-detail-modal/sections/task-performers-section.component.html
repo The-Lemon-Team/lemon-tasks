@@ -1,0 +1,90 @@
+<section
+  id="modal-performers-block"
+  data-test-id="task-performers-section"
+  class="rounded-xl border border-tile-border/80 bg-tile-subtle/55 p-3 text-xs"
+>
+  <div class="flex items-center justify-between gap-2">
+    <h3 class="font-bold text-text-main">
+      Исполнители (Герои · {{ task().performers.length }})
+    </h3>
+    <div
+      #modalPerformersWrap
+      (pointerover)="onPerformerStackInterest($event, false)"
+      (pointerleave)="heroBlur.emit()"
+      (focusin)="onPerformerStackInterest($event, true)"
+      (focusout)="heroBlur.emit()"
+      class="inline-flex items-center"
+    >
+      <lemon-hero-avatar-stack
+        data-hero-interactive
+        [heroes]="performerStack()"
+        [maxVisible]="5"
+        [interactive]="true"
+        size="xs"
+        (heroClicked)="onPerformerStackClicked($event, modalPerformersWrap)"
+      />
+    </div>
+  </div>
+
+  @if (task().performers.length > 0) {
+    <div class="mt-2 flex flex-wrap gap-1.5">
+      @for (p of task().performers; track p.accountId) {
+        <span class="inline-flex max-w-full items-center gap-1 rounded-full border border-tile-border bg-tile px-2 py-0.5 text-[11px] text-text-main shadow-xs">
+          <button
+            type="button"
+            (pointerenter)="onPerformerChipInterest($event, p, false)"
+            (pointerleave)="heroBlur.emit()"
+            (focus)="onPerformerChipInterest($event, p, true)"
+            (blur)="heroBlur.emit()"
+            (click)="onPerformerChipInterest($event, p, true)"
+            class="inline-flex min-w-0 items-center gap-1 rounded-full text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+          >
+            <lemon-actor-avatar
+              [avatar]="performerAvatarIcon(p)"
+              [imageUrl]="performerAvatarImage(p)"
+              [displayName]="p.displayName"
+              containerClass="h-4 w-4 rounded-full border border-tile-border"
+            />
+            <span class="truncate font-medium">{{ p.displayName }}</span>
+            <span class="shrink-0 text-[9px] font-bold text-primary">{{ p.role }}</span>
+          </button>
+          <button
+            type="button"
+            (click)="performerRemoved.emit({ taskId: task().id, accountId: p.accountId })"
+            [attr.aria-label]="'Убрать исполнителя ' + p.displayName"
+            title="Убрать исполнителя"
+            class="shrink-0 rounded-full px-0.5 text-text-muted transition hover:text-danger"
+          >
+            ✕
+          </button>
+        </span>
+      }
+    </div>
+  } @else {
+    <p class="mt-1.5 text-[11px] text-text-muted">
+      Выберите героя ниже — он добавится сразу.
+    </p>
+  }
+
+  <div class="mt-2">
+    @if (unassignedAccounts().length > 0) {
+      <lemon-themed-select
+        data-test-id="add-performer-select"
+        class="block w-full min-w-0"
+        [options]="unassignedHeroOptions()"
+        [value]="null"
+        [searchable]="true"
+        [compact]="true"
+        [placeholder]="assigningPerformer() ? 'Добавление героя...' : '+ Добавить героя...'"
+        searchPlaceholder="Найти героя по имени или башне..."
+        align="right"
+        panelWidthClass="w-72"
+        triggerClass="ls-trig--sm w-full justify-between"
+        ariaLabel="Добавить исполнителя"
+        (valueChange)="onPerformerSelected($event)"
+      />
+    } @else if (accounts().length > 0) {
+      <p class="text-[11px] text-text-muted">Все доступные герои уже назначены.</p>
+    }
+  </div>
+</section>

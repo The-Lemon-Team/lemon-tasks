@@ -5,21 +5,23 @@ import {
   CachedContainerRect,
   CachedItemRect,
   computeCrossInsertIndexCached,
-  computeEdgeScrollVelocity,
   computeIntraInsertIndex,
   computeIntraInsertIndexHorizontal,
   CrossInsertTarget,
   DEFAULT_CARD_GAP_PX,
   DEFAULT_CARD_HEIGHT,
-  DND_EASING,
   DND_OVERLAY_TILT_DEG,
   DraftContainers,
-  DROP_ANIMATION_MS,
   findTargetContainerCached,
   POINTER_ACTIVATION_DISTANCE_PX,
   TOUCH_ACTIVATION_DELAY_MS,
   TOUCH_ACTIVATION_TOLERANCE_PX,
 } from './board-dnd.utils';
+import {
+  animateDropCloneToTarget,
+  createFloatingDropClone,
+  performBoardEdgeAutoScroll,
+} from './dnd-effects.utils';
 
 export type TrelloDndAxis = 'y' | 'x';
 
@@ -688,56 +690,17 @@ export class TrelloDndController<T> {
   }
 
   private performEdgeAutoScroll(dtSec: number): boolean {
-    let scrolled = false;
-
-    if (
-      this.boardScrollEl &&
-      this.boardScrollRect &&
-      this.boardScrollEl.scrollWidth > this.boardScrollEl.clientWidth
-    ) {
-      const vx = computeEdgeScrollVelocity(
-        this.latestClientX,
-        this.boardScrollRect.left,
-        this.boardScrollRect.right,
-        64,
-        560,
-      );
-      if (vx !== 0) {
-        const prevLeft = this.boardScrollEl.scrollLeft;
-        this.boardScrollEl.scrollLeft = prevLeft + vx * dtSec;
-        if (this.boardScrollEl.scrollLeft !== prevLeft) {
-          scrolled = true;
-        }
-      }
-    }
-
-    if (this.axis !== 'y') {
-      return scrolled;
-    }
-
-    const over = this.overContainerId();
-    if (over) {
-      const cEl = this.containerNodes.get(over);
-      const cRect = this.cachedContainers.get(over);
-      if (cEl && cRect && cEl.scrollHeight > cEl.clientHeight) {
-        const vy = computeEdgeScrollVelocity(
-          this.latestClientY,
-          cRect.top,
-          cRect.bottom,
-          52,
-          440,
-        );
-        if (vy !== 0) {
-          const prevTop = cEl.scrollTop;
-          cEl.scrollTop = prevTop + vy * dtSec;
-          if (cEl.scrollTop !== prevTop) {
-            scrolled = true;
-          }
-        }
-      }
-    }
-
-    return scrolled;
+    return performBoardEdgeAutoScroll({
+      boardScrollEl: this.boardScrollEl,
+      boardScrollRect: this.boardScrollRect,
+      axis: this.axis,
+      overContainerId: this.overContainerId(),
+      containerNodes: this.containerNodes,
+      cachedContainers: this.cachedContainers,
+      clientX: this.latestClientX,
+      clientY: this.latestClientY,
+      dtSec,
+    });
   }
 
   private finishDrag(): void {
@@ -810,19 +773,11 @@ export class TrelloDndController<T> {
   }
 
   private createDropClone(x: number, y: number, width: number): HTMLElement | null {
-    if (!this.overlayEl || typeof document === 'undefined') return null;
-    const clone = this.overlayEl.cloneNode(true) as HTMLElement;
-    clone.style.position = 'fixed';
-    clone.style.top = '0px';
-    clone.style.left = '0px';
-    clone.style.width = `${width}px`;
-    clone.style.margin = '0';
-    clone.style.zIndex = '120';
-    clone.style.pointerEvents = 'none';
-    clone.style.willChange = 'transform';
-    clone.style.transform = this.buildOverlayTransform(x, y);
-    clone.classList.add('dnd-dropping');
-    document.body.appendChild(clone);
+    const clone = createFloatingDropClone(
+      this.overlayEl,
+      width,
+      this.buildOverlayTransform(x, y),
+    );
     this.activeDropClone = clone;
     return clone;
   }
@@ -843,12 +798,7 @@ export class TrelloDndController<T> {
       this.cleanupDropArtifacts();
     };
 
-    if (!clone || typeof window === 'undefined') {
-      finishSettle();
-      return;
-    }
-
-    if (this.reducedMotion || typeof clone.animate !== 'function') {
+    if (!clone || typeof window === 'undefined' || this.reducedMotion || typeof clone.animate !== 'function') {
       finishSettle();
       return;
     }
@@ -861,27 +811,13 @@ export class TrelloDndController<T> {
         return;
       }
 
-      const toRect = targetNode.getBoundingClientRect();
-      const initialTransform = this.buildOverlayTransform(fromX, fromY);
-      const finalTransform = `translate3d(${toRect.left}px, ${toRect.top}px, 0) rotate(0deg)`;
-
-      // Pure GPU compositor `transform`-only keyframes whenever widths match (0 layout recalcs!)
-      const keyframes: Keyframe[] =
-        Math.abs(fromWidth - toRect.width) <= 1
-          ? [{ transform: initialTransform }, { transform: finalTransform }]
-          : [
-              { transform: initialTransform, width: `${fromWidth}px` },
-              { transform: finalTransform, width: `${toRect.width}px` },
-            ];
-
-      const anim = clone.animate(keyframes, {
-        duration: DROP_ANIMATION_MS,
-        easing: DND_EASING,
-        fill: 'forwards',
+      this.activeDropAnimation = animateDropCloneToTarget({
+        clone,
+        targetNode,
+        initialTransform: this.buildOverlayTransform(fromX, fromY),
+        fromWidth,
+        onFinish: finishSettle,
       });
-      this.activeDropAnimation = anim;
-      anim.onfinish = finishSettle;
-      anim.oncancel = finishSettle;
     });
   }
 

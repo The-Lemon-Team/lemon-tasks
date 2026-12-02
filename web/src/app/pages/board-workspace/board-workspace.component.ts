@@ -10,12 +10,10 @@ import {
   untracked,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
+import { ActivatedRoute, NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import {
   TaskBoardColumn,
   TaskLinkType,
-  TaskPerformerView,
   TaskReorderItem,
   TaskView,
 } from '@lemon/tasks-sdk';
@@ -28,20 +26,9 @@ import {
   TaskCardBadgeClickEvent,
   TaskCardHeroInterestEvent,
   TasksBoardComponent,
-  TasksViewportSelectDirective,
-  accountToSelectOption,
   getBoardBackgroundPattern,
   isBoardBackgroundActive,
-  performerToStackItem,
-  resolveStackClickEvent,
-  resolveStackInterestEvent,
 } from '@lemon/tasks-ui';
-import {
-  CloudSelectOption,
-  CloudThemedSelectComponent,
-  HeroAvatarStackComponent,
-  HeroAvatarStackItem,
-} from '@lemon/universe-ui';
 import { filter, map, startWith } from 'rxjs';
 import { BoardColumnsModalComponent } from '../../components/board-columns-modal/board-columns-modal.component';
 import { BoardPatternsModalComponent } from '../../components/board-patterns-modal/board-patterns-modal.component';
@@ -53,6 +40,13 @@ import {
 } from '../../components/task-quick-popup/task-quick-popup.component';
 import { TasksApiService } from '../../services/tasks-api.service';
 import { ThemeBackgroundService } from '../../services/theme-background.service';
+import { HeroHovercardController } from '../../shared/hero-hovercard.controller';
+import { BoardListViewComponent } from './components/board-list-view.component';
+import { BoardSeasonsOverviewComponent } from './components/board-seasons-overview.component';
+import {
+  BoardViewMode,
+  BoardWorkspaceToolbarComponent,
+} from './components/board-workspace-toolbar.component';
 
 function makeColumnId(title: string, existingIds: ReadonlySet<string>): string {
   const base =
@@ -74,8 +68,6 @@ function makeColumnId(title: string, existingIds: ReadonlySet<string>): string {
   selector: 'app-board-workspace',
   standalone: true,
   imports: [
-    FormsModule,
-    RouterLink,
     RouterOutlet,
     TasksBoardComponent,
     BoardBackgroundLayerComponent,
@@ -86,9 +78,9 @@ function makeColumnId(title: string, existingIds: ReadonlySet<string>): string {
     BoardColumnsModalComponent,
     TaskDetailModalComponent,
     TaskQuickPopupComponent,
-    CloudThemedSelectComponent,
-    TasksViewportSelectDirective,
-    HeroAvatarStackComponent,
+    BoardWorkspaceToolbarComponent,
+    BoardListViewComponent,
+    BoardSeasonsOverviewComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './board-workspace.component.html',
@@ -99,35 +91,6 @@ function makeColumnId(title: string, existingIds: ReadonlySet<string>): string {
         flex-direction: column;
         flex: 1 1 0%;
         min-height: 0;
-      }
-
-      /* Reserve the widest label track across states so toggling never resizes the button */
-      .patterns-toggle-label {
-        display: inline-grid;
-        place-items: center;
-      }
-
-      .patterns-toggle-label > span,
-      .patterns-toggle-label::before,
-      .patterns-toggle-label::after {
-        grid-area: 1 / 1;
-      }
-
-      .patterns-toggle-label::before,
-      .patterns-toggle-label::after {
-        visibility: hidden;
-        pointer-events: none;
-        user-select: none;
-      }
-
-      .patterns-toggle-label::before {
-        content: '✦ Паттерны: Вкл';
-        content: '✦ Паттерны: Вкл' / '';
-      }
-
-      .patterns-toggle-label::after {
-        content: 'Паттерны: Выкл';
-        content: 'Паттерны: Выкл' / '';
       }
     `,
   ],
@@ -141,7 +104,7 @@ export class BoardWorkspaceComponent implements OnDestroy {
   readonly boardId = input<string | undefined>(undefined);
   readonly taskId = input<string | undefined>(undefined);
 
-  readonly viewMode = signal<'BOARD' | 'LIST' | 'SEASONS' | 'DIARY'>('BOARD');
+  readonly viewMode = signal<BoardViewMode>('BOARD');
   readonly searchQuery = signal<string>('');
   readonly performerFilter = signal<string>('');
   readonly createTaskColumn = signal<string | null>(null);
@@ -153,17 +116,10 @@ export class BoardWorkspaceComponent implements OnDestroy {
     tab: TaskQuickPopupTab;
     anchorEl: HTMLElement | null;
   } | null>(null);
-  readonly heroHovercard = signal<{
-    profile: HeroProfileCardData;
-    anchorEl: HTMLElement | null;
-  } | null>(null);
   readonly modalTaskLoading = signal<boolean>(false);
   readonly modalTaskError = signal<string | null>(null);
   readonly assigningPerformer = signal<boolean>(false);
-
-  private heroShowTimer: ReturnType<typeof setTimeout> | null = null;
-  private heroHideTimer: ReturnType<typeof setTimeout> | null = null;
-  private heroCardHovered = false;
+  readonly heroHovercardCtrl = new HeroHovercardController();
 
   private readonly childTaskId = toSignal(
     this.router.events.pipe(
@@ -176,20 +132,14 @@ export class BoardWorkspaceComponent implements OnDestroy {
 
   readonly activeModalTaskId = computed<string | null>(() => {
     const direct = this.taskId()?.trim();
-    if (direct) return direct;
-    return this.childTaskId();
+    return direct || this.childTaskId();
   });
 
   readonly activeBoardForTheme = computed(() => {
     const board = this.api.activeBoard();
     if (board) return board;
     const fallbackId = this.boardId() || this.api.selectedTask()?.boardId || 'board-default';
-    return {
-      id: fallbackId,
-      slug: fallbackId,
-      keyPrefix: '',
-      towerElement: null,
-    };
+    return { id: fallbackId, slug: fallbackId, keyPrefix: '', towerElement: null };
   });
 
   readonly boardBackground = computed<BoardBackgroundConfig>(() =>
@@ -205,20 +155,6 @@ export class BoardWorkspaceComponent implements OnDestroy {
   );
   readonly isPatternsModeActive = computed(() => isBoardBackgroundActive(this.boardBackground()));
 
-  readonly performerFilterOptions = computed<CloudSelectOption<string>[]>(() => [
-    { value: '', label: 'Все исполнители', emoji: '👥' },
-    ...this.api.accounts().map(accountToSelectOption),
-  ]);
-
-  readonly boardSwitchOptions = computed<CloudSelectOption<string>[]>(() =>
-    this.api.boards().map((b) => ({
-      value: b.slug || b.id,
-      label: `${b.keyPrefix} · ${b.title}`,
-      badge: String(b.tasksCount),
-      emoji: '🗂',
-    })),
-  );
-
   readonly activeBoardRouteKey = computed<string>(() => {
     const b = this.api.activeBoard();
     if (b) return b.slug || b.id;
@@ -230,31 +166,27 @@ export class BoardWorkspaceComponent implements OnDestroy {
     const sel = this.api.selectedTask();
     if (!target || !sel) return null;
     const norm = target.toLowerCase();
-    if (sel.id.toLowerCase() === norm || sel.key.toLowerCase() === norm) {
-      return sel;
-    }
-    return null;
+    return sel.id.toLowerCase() === norm || sel.key.toLowerCase() === norm ? sel : null;
   });
 
-  readonly activeTaskColumns = computed<TaskBoardColumn[]>(() => {
+  private readonly activeTaskBoard = computed(() => {
     const taskBoardId = this.activeModalTask()?.boardId;
-    const board =
+    return (
       (taskBoardId ? this.api.boards().find((b) => b.id === taskBoardId) : null) ??
-      this.api.activeBoard();
-    return board?.columns ?? [];
+      this.api.activeBoard()
+    );
   });
 
-  readonly activeTaskBoardTitle = computed<string | null>(() => {
-    const taskBoardId = this.activeModalTask()?.boardId;
-    const board =
-      (taskBoardId ? this.api.boards().find((b) => b.id === taskBoardId) : null) ??
-      this.api.activeBoard();
-    return board?.title ?? null;
-  });
+  readonly activeTaskColumns = computed<TaskBoardColumn[]>(
+    () => this.activeTaskBoard()?.columns ?? [],
+  );
+
+  readonly activeTaskBoardTitle = computed<string | null>(
+    () => this.activeTaskBoard()?.title ?? null,
+  );
 
   readonly defaultCreateColumnId = computed<string>(() => {
-    const cols = this.api.activeBoard()?.columns ?? [];
-    const sorted = [...cols].sort((a, b) => a.order - b.order);
+    const sorted = [...(this.api.activeBoard()?.columns ?? [])].sort((a, b) => a.order - b.order);
     return sorted.find((c) => c.id === 'TODO')?.id ?? sorted[0]?.id ?? 'TODO';
   });
 
@@ -275,8 +207,7 @@ export class BoardWorkspaceComponent implements OnDestroy {
   private lastQuickPopupClosed: { taskId: string; tab: TaskQuickPopupTab; at: number } | null = null;
 
   constructor() {
-    // Priority 1: If a task modal route is active (including direct /tasks/:taskId links),
-    // load and open the task FIRST, then load the board workspace in the background!
+    // Load and open routed task FIRST, then load the board workspace in the background
     effect(
       () => {
         const modalTaskId = this.activeModalTaskId();
@@ -296,15 +227,12 @@ export class BoardWorkspaceComponent implements OnDestroy {
       { allowSignalWrites: true },
     );
 
-    // Load board workspace when boardId route parameter is present
     effect(
       () => {
         const id = this.boardId();
         if (!id) return;
         untracked(() => {
-          if (this.lastLoadedBoardKey === id && this.api.activeBoard()?.slug === id) {
-            return;
-          }
+          if (this.lastLoadedBoardKey === id && this.api.activeBoard()?.slug === id) return;
           this.lastLoadedBoardKey = id;
           void this.api.loadBoardWorkspace(id);
         });
@@ -330,41 +258,6 @@ export class BoardWorkspaceComponent implements OnDestroy {
     void this.router.navigate(['/boards', routeKey]);
   }
 
-  private readonly accountsById = computed(
-    () => new Map(this.api.accounts().map((a) => [a.id, a])),
-  );
-
-  performersToStack(performers: TaskPerformerView[]): HeroAvatarStackItem[] {
-    return performers.map(performerToStackItem);
-  }
-
-  onListPerformerInterest(event: Event, task: TaskView, immediate = false): void {
-    const heroes = this.performersToStack(task.performers);
-    const performersById = new Map(task.performers.map((p) => [p.accountId, p]));
-    const payload = resolveStackInterestEvent(
-      event,
-      heroes,
-      this.accountsById(),
-      immediate,
-      performersById,
-    );
-    if (payload) {
-      this.onHeroInterested(payload);
-    }
-  }
-
-  onListPerformerClicked(
-    hero: HeroAvatarStackItem,
-    task: TaskView,
-    wrapper: HTMLElement,
-  ): void {
-    const heroes = this.performersToStack(task.performers);
-    const performersById = new Map(task.performers.map((p) => [p.accountId, p]));
-    this.onHeroInterested(
-      resolveStackClickEvent(hero, heroes, wrapper, this.accountsById(), performersById),
-    );
-  }
-
   async openDiaryTab(): Promise<void> {
     this.viewMode.set('DIARY');
     const accId = this.api.activeAccountId();
@@ -377,38 +270,22 @@ export class BoardWorkspaceComponent implements OnDestroy {
   }
 
   openTaskRoute(task: Pick<TaskView, 'id' | 'key'>): void {
-    this.quickPopup.set(null);
-    const taskSegment = task.key || task.id;
-    const boardKey = this.api.activeBoard()?.slug || this.boardId();
-    if (boardKey) {
-      void this.router.navigate(['/boards', boardKey, 'tasks', taskSegment]);
-    } else {
-      void this.router.navigate(['/tasks', taskSegment]);
-    }
+    this.openLinkedTaskRoute(task.key || task.id);
   }
 
   openLinkedTaskRoute(taskIdOrKey: string): void {
     this.quickPopup.set(null);
     const boardKey = this.api.activeBoard()?.slug || this.boardId();
-    if (boardKey) {
-      void this.router.navigate(['/boards', boardKey, 'tasks', taskIdOrKey]);
-    } else {
-      void this.router.navigate(['/tasks', taskIdOrKey]);
-    }
+    void this.router.navigate(
+      boardKey ? ['/boards', boardKey, 'tasks', taskIdOrKey] : ['/tasks', taskIdOrKey],
+    );
   }
 
   closeTaskModal(): void {
-    const taskBoardId = this.activeModalTask()?.boardId;
-    const resolvedBoard =
-      (taskBoardId ? this.api.boards().find((b) => b.id === taskBoardId) : null) ??
-      this.api.activeBoard();
+    const resolvedBoard = this.activeTaskBoard();
     const targetBoardKey = resolvedBoard?.slug || resolvedBoard?.id || this.boardId();
     this.api.selectedTask.set(null);
-    if (targetBoardKey) {
-      void this.router.navigate(['/boards', targetBoardKey]);
-    } else {
-      void this.router.navigate(['/boards']);
-    }
+    void this.router.navigate(targetBoardKey ? ['/boards', targetBoardKey] : ['/boards']);
   }
 
   openTaskQuickPopup(ev: TaskCardBadgeClickEvent, tab: TaskQuickPopupTab): void {
@@ -441,89 +318,33 @@ export class BoardWorkspaceComponent implements OnDestroy {
   }
 
   onHeroInterested(ev: TaskCardHeroInterestEvent): void {
-    if (this.heroHideTimer) {
-      clearTimeout(this.heroHideTimer);
-      this.heroHideTimer = null;
-    }
-    if (this.heroShowTimer) {
-      clearTimeout(this.heroShowTimer);
-      this.heroShowTimer = null;
-    }
-    // Immediate when keyboard-focused, clicked, or switching between adjacent hero avatars
-    if (ev.immediate || this.heroHovercard() !== null) {
-      this.heroHovercard.set({ profile: ev.profile, anchorEl: ev.anchorEl });
-      return;
-    }
-    this.heroShowTimer = setTimeout(() => {
-      this.heroShowTimer = null;
-      this.heroHovercard.set({ profile: ev.profile, anchorEl: ev.anchorEl });
-    }, 150);
+    this.heroHovercardCtrl.onInterest(ev);
   }
 
   onHeroBlur(): void {
-    if (this.heroShowTimer) {
-      clearTimeout(this.heroShowTimer);
-      this.heroShowTimer = null;
-    }
-    if (this.heroHideTimer) clearTimeout(this.heroHideTimer);
-    this.heroHideTimer = setTimeout(() => {
-      this.heroHideTimer = null;
-      if (!this.heroCardHovered) {
-        this.heroHovercard.set(null);
-      }
-    }, 180);
+    this.heroHovercardCtrl.onBlur();
   }
 
   onHeroHovercardHoveredChange(hovered: boolean): void {
-    this.heroCardHovered = hovered;
-    if (hovered) {
-      if (this.heroHideTimer) {
-        clearTimeout(this.heroHideTimer);
-        this.heroHideTimer = null;
-      }
-    } else {
-      this.onHeroBlur();
-    }
+    this.heroHovercardCtrl.onCardHoveredChange(hovered);
   }
 
   onFilterByHeroProfile(hero: HeroProfileCardData): void {
-    this.clearHeroHovercard();
-    if (this.activeModalTaskId()) {
-      this.closeTaskModal();
-    }
+    this.heroHovercardCtrl.clear();
+    if (this.activeModalTaskId()) this.closeTaskModal();
     this.performerFilter.set(hero.accountId || hero.id);
     this.viewMode.set('BOARD');
   }
 
   async onOpenHeroProfileDiary(hero: HeroProfileCardData): Promise<void> {
-    this.clearHeroHovercard();
-    if (this.activeModalTaskId()) {
-      this.closeTaskModal();
-    }
-    const targetId = hero.actorId || hero.accountId || hero.id;
+    this.heroHovercardCtrl.clear();
+    if (this.activeModalTaskId()) this.closeTaskModal();
     this.viewMode.set('DIARY');
-    await this.api.loadDiary(targetId);
-  }
-
-  private clearHeroHovercard(): void {
-    if (this.heroShowTimer) clearTimeout(this.heroShowTimer);
-    if (this.heroHideTimer) clearTimeout(this.heroHideTimer);
-    this.heroShowTimer = null;
-    this.heroHideTimer = null;
-    this.heroCardHovered = false;
-    this.heroHovercard.set(null);
+    await this.api.loadDiary(hero.actorId || hero.accountId || hero.id);
   }
 
   ngOnDestroy(): void {
-    this.clearHeroHovercard();
-  }
-
-  openListTaskQuickPopup(event: Event, task: TaskView, tab: TaskQuickPopupTab): void {
-    event.stopPropagation();
-    this.openTaskQuickPopup(
-      { task, anchorEl: (event.currentTarget as HTMLElement | null) ?? null },
-      tab,
-    );
+    this.heroHovercardCtrl.clear();
   }
 
   openColumnsConfig(col: TaskBoardColumn | null): void {
@@ -701,8 +522,7 @@ export class BoardWorkspaceComponent implements OnDestroy {
   }
 
   updateBoardBackground(config: BoardBackgroundConfig): void {
-    const targetId = this.activeBoardForTheme().id;
-    this.themeBg.setBoardBackground(targetId, config);
+    this.themeBg.setBoardBackground(this.activeBoardForTheme().id, config);
   }
 
   applyBoardThemeToProject(config: BoardBackgroundConfig): void {
@@ -711,7 +531,6 @@ export class BoardWorkspaceComponent implements OnDestroy {
   }
 
   resetBoardBackground(): void {
-    const targetId = this.activeBoardForTheme().id;
-    this.themeBg.resetBoardBackground(targetId);
+    this.themeBg.resetBoardBackground(this.activeBoardForTheme().id);
   }
 }
