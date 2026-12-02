@@ -305,4 +305,64 @@ describe('AppComponent (Lemon Tasks Routing)', () => {
 
     fixture.destroy();
   });
+
+  it('renders aligned custom-styled theme palette and mode selects without native dropdown arrows or text pipe divider', async () => {
+    const fixture = TestBed.createComponent(AppComponent);
+    await router.navigateByUrl('/boards');
+    fixture.detectChanges();
+
+    flushMatch('/api/boards', [MOCK_BOARD]);
+    flushMatch('/api/accounts', [MOCK_ACCOUNT]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const rootEl = fixture.nativeElement as HTMLElement;
+    const switcher = rootEl.querySelector('.lemon-theme-switcher') as HTMLElement | null;
+    const paletteSelect = rootEl.querySelector('#lemon-theme-palette') as HTMLSelectElement | null;
+    const modeSelect = rootEl.querySelector('#lemon-theme-mode') as HTMLSelectElement | null;
+    const divider = switcher?.querySelector('.lemon-theme-switcher-divider') as HTMLElement | null;
+
+    expect(switcher).not.toBeNull();
+    expect(paletteSelect).not.toBeNull();
+    expect(modeSelect).not.toBeNull();
+    expect(divider).not.toBeNull();
+    expect(switcher!.textContent).not.toContain('|');
+
+    expect(rootEl.querySelector('label[for="lemon-theme-palette"]')).not.toBeNull();
+    expect(rootEl.querySelector('label[for="lemon-theme-mode"]')).not.toBeNull();
+    expect(switcher!.querySelectorAll('.lemon-theme-select-chev').length).toBe(2);
+
+    const paletteAppearance = getComputedStyle(paletteSelect!).appearance;
+    const modeAppearance = getComputedStyle(modeSelect!).appearance;
+    expect(['none', 'base-select']).toContain(paletteAppearance);
+    expect(['none', 'base-select']).toContain(modeAppearance);
+
+    const switcherRect = switcher!.getBoundingClientRect();
+    const paletteRect = paletteSelect!.getBoundingClientRect();
+    const modeRect = modeSelect!.getBoundingClientRect();
+    const dividerRect = divider!.getBoundingClientRect();
+
+    expect(paletteRect.height).toBeGreaterThanOrEqual(24);
+    expect(modeRect.height).toBeGreaterThanOrEqual(24);
+    expect(dividerRect.width).toBeCloseTo(1, 0);
+
+    const switcherCenterY = switcherRect.top + switcherRect.height / 2;
+    const paletteCenterY = paletteRect.top + paletteRect.height / 2;
+    const modeCenterY = modeRect.top + modeRect.height / 2;
+    const dividerCenterY = dividerRect.top + dividerRect.height / 2;
+    expect(Math.abs(paletteCenterY - switcherCenterY)).toBeLessThanOrEqual(1.5);
+    expect(Math.abs(modeCenterY - switcherCenterY)).toBeLessThanOrEqual(1.5);
+    expect(Math.abs(dividerCenterY - switcherCenterY)).toBeLessThanOrEqual(1.5);
+
+    paletteSelect!.value = 'slate';
+    paletteSelect!.dispatchEvent(new Event('change'));
+    modeSelect!.value = 'dark';
+    modeSelect!.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(document.documentElement.getAttribute('data-theme')).toBe('slate');
+    expect(document.documentElement.getAttribute('data-theme-mode')).toBe('dark');
+
+    fixture.destroy();
+  });
 });

@@ -46,27 +46,61 @@
 
       <div class="flex flex-wrap items-center gap-1.5 text-xs">
         <!-- @lemon/themes Switcher -->
-        <div class="flex items-center gap-1 rounded-lg border border-control-border bg-control px-2 py-1">
-          <select
-            aria-label="Палитра темы"
-            [ngModel]="themePalette()"
-            (ngModelChange)="setThemePalette($event)"
-            class="bg-transparent text-[11px] font-semibold text-text-main focus:outline-none"
-          >
-            <option value="atom" class="bg-panel text-text-main">Atom</option>
-            <option value="slate" class="bg-panel text-text-main">Slate</option>
-          </select>
-          <span class="text-text-dim">|</span>
-          <select
-            aria-label="Режим темы"
-            [ngModel]="themeModePref()"
-            (ngModelChange)="setThemeMode($event)"
-            class="bg-transparent text-[11px] font-semibold text-primary focus:outline-none"
-          >
-            <option value="system" class="bg-panel text-text-main">Auto</option>
-            <option value="dark" class="bg-panel text-text-main">Dark</option>
-            <option value="light" class="bg-panel text-text-main">Light</option>
-          </select>
+        <div
+          class="lemon-theme-switcher inline-flex items-center rounded-lg border border-control-border bg-control text-[11px] font-semibold"
+        >
+          <div class="lemon-theme-select-wrap">
+            <label for="lemon-theme-palette" class="visually-hidden">Палитра темы</label>
+            <select
+              id="lemon-theme-palette"
+              name="themePalette"
+              [ngModel]="themePalette()"
+              (ngModelChange)="setThemePalette($event)"
+              class="lemon-theme-select lemon-theme-select--start text-text-main"
+            >
+              <option value="atom">Atom</option>
+              <option value="slate">Slate</option>
+            </select>
+            <svg
+              class="lemon-theme-select-chev text-text-muted"
+              width="12"
+              height="12"
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              aria-hidden="true"
+            >
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 8l4 4 4-4" />
+            </svg>
+          </div>
+          <span aria-hidden="true" class="lemon-theme-switcher-divider"></span>
+          <div class="lemon-theme-select-wrap">
+            <label for="lemon-theme-mode" class="visually-hidden">Режим темы</label>
+            <select
+              id="lemon-theme-mode"
+              name="themeMode"
+              [ngModel]="themeModePref()"
+              (ngModelChange)="setThemeMode($event)"
+              class="lemon-theme-select lemon-theme-select--end text-primary"
+            >
+              <option value="system">Auto</option>
+              <option value="dark">Dark</option>
+              <option value="light">Light</option>
+            </select>
+            <svg
+              class="lemon-theme-select-chev text-primary"
+              width="12"
+              height="12"
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              aria-hidden="true"
+            >
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 8l4 4 4-4" />
+            </svg>
+          </div>
         </div>
 
         <button
