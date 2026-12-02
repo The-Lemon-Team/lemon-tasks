@@ -602,4 +602,172 @@ describe('Board DnD Utils (lemon-feed port)', () => {
     fixture.destroy();
     hostEl.remove();
   });
+
+  it('activates short/empty columns when dragging a tall card or hovering anywhere in the column lane', () => {
+    const cachedContainers = new Map<string, CachedContainerRect>([
+      ['TODO', { id: 'TODO', left: 12, right: 268, top: 110, bottom: 410, width: 256, height: 300, initialScrollTop: 0 }],
+      ['REVIEW', { id: 'REVIEW', left: 296, right: 552, top: 110, bottom: 186, width: 256, height: 76, initialScrollTop: 0 }],
+      ['DONE', { id: 'DONE', left: 580, right: 836, top: 110, bottom: 186, width: 256, height: 76, initialScrollTop: 0 }],
+    ]);
+    const boardBounds = { left: 0, right: 1000, top: 70, bottom: 700 };
+
+    // Tall 280px card overlapping REVIEW's empty box: top=130, bottom=410, cy=270 (84px below rect.bottom!)
+    expect(
+      findTargetContainerCached(424, 270, cachedContainers, ['TODO', 'REVIEW', 'DONE'], 0, {
+        itemTop: 130,
+        itemBottom: 410,
+        pointerX: 424,
+        pointerY: 165,
+        boardBounds,
+      }),
+    ).toBe('REVIEW');
+
+    // Card dragged horizontally into REVIEW's lower lane inside the board (far below rect.bottom)
+    expect(
+      findTargetContainerCached(424, 520, cachedContainers, ['TODO', 'REVIEW', 'DONE'], 0, {
+        itemTop: 460,
+        itemBottom: 580,
+        pointerX: 424,
+        pointerY: 520,
+        boardBounds,
+      }),
+    ).toBe('REVIEW');
+
+    // Fair gap tie-breaking: cx=285 is closer to REVIEW (left=296, dist=11) than TODO (right=268, dist=17)
+    expect(
+      findTargetContainerCached(285, 250, cachedContainers, ['TODO', 'REVIEW', 'DONE'], 0, {
+        itemTop: 190,
+        itemBottom: 310,
+        pointerX: 285,
+        pointerY: 250,
+        boardBounds,
+      }),
+    ).toBe('REVIEW');
+
+    // Dragging far outside board bounds vertically does not match
+    expect(
+      findTargetContainerCached(424, 900, cachedContainers, ['TODO', 'REVIEW', 'DONE'], 0, {
+        itemTop: 840,
+        itemBottom: 960,
+        pointerX: 424,
+        pointerY: 900,
+        boardBounds,
+      }),
+    ).toBeNull();
+  });
+
+  it('activates an empty column in TasksBoardComponent when a tall card overlaps it without dragging to the top', async () => {
+    await TestBed.configureTestingModule({
+      imports: [TasksBoardComponent],
+    }).compileComponents();
+
+    const fixture: ComponentFixture<TasksBoardComponent> = TestBed.createComponent(TasksBoardComponent);
+    const hostEl = fixture.nativeElement as HTMLElement;
+    hostEl.style.display = 'block';
+    hostEl.style.width = '960px';
+    hostEl.style.height = '600px';
+    document.body.appendChild(hostEl);
+
+    const board: TaskBoardView = {
+      id: 'b1',
+      slug: 'b1',
+      title: 'Board',
+      description: null,
+      keyPrefix: 'LT',
+      columns: [
+        { id: 'TODO', title: 'В работе', color: 'amber', order: 0 },
+        { id: 'REVIEW', title: 'На проверке', color: 'indigo', order: 1 },
+      ],
+      towerElement: null,
+      seasonsStreamSlug: 's',
+      seasonsFeedSlug: 'f',
+      defaultFlowId: null,
+      timelineBoardId: null,
+      tasksCount: 1,
+      createdAt: '2026-12-01T00:00:00.000Z',
+      updatedAt: '2026-12-01T00:00:00.000Z',
+    };
+    const tallTask = makeTask('t1', 'TODO', 0);
+    tallTask.title = 'Запустить независимый модуль Task Tracker для Lemon Stack';
+    tallTask.tags = ['lemon-tasks', 'architecture', 'kanban'];
+    tallTask.todoItems = [
+      { id: 'td1', title: 'Step 1', completed: true },
+      { id: 'td2', title: 'Step 2', completed: true },
+      { id: 'td3', title: 'Step 3', completed: false },
+      { id: 'td4', title: 'Step 4', completed: false },
+    ];
+
+    fixture.componentRef.setInput('board', board);
+    fixture.componentRef.setInput('tasks', [tallTask]);
+    fixture.detectChanges();
+
+    const reordered: Array<{ boardId: string; items: TaskReorderItem[] }> = [];
+    fixture.componentInstance.tasksReordered.subscribe((ev) => reordered.push(ev));
+
+    const cardEl = hostEl.querySelector('lemon-task-card') as HTMLElement;
+    const cardRect = cardEl.getBoundingClientRect();
+    const reviewColEl = hostEl.querySelector('[data-column-id="REVIEW"]') as HTMLElement;
+    const reviewRect = reviewColEl.getBoundingClientRect();
+
+    // Grab near top of tall card and move horizontally onto the lower half of the empty REVIEW column
+    const startX = cardRect.left + cardRect.width / 2;
+    const startY = cardRect.top + 24;
+    const targetX = reviewRect.left + reviewRect.width / 2;
+    const targetY = reviewRect.bottom - 12;
+
+    cardEl.dispatchEvent(
+      new PointerEvent('pointerdown', {
+        bubbles: true,
+        button: 0,
+        pointerId: 7,
+        pointerType: 'mouse',
+        clientX: startX,
+        clientY: startY,
+      }),
+    );
+    window.dispatchEvent(
+      new PointerEvent('pointermove', {
+        bubbles: true,
+        pointerId: 7,
+        pointerType: 'mouse',
+        clientX: startX + 20,
+        clientY: startY,
+      }),
+    );
+    fixture.detectChanges();
+    expect(fixture.componentInstance.dnd.activeId()).toBe('t1');
+
+    window.dispatchEvent(
+      new PointerEvent('pointermove', {
+        bubbles: true,
+        pointerId: 7,
+        pointerType: 'mouse',
+        clientX: targetX,
+        clientY: targetY,
+      }),
+    );
+    fixture.componentInstance.dnd['flushDragFrame'](performance.now() + 16);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.dnd.overContainerId()).toBe('REVIEW');
+    expect(fixture.componentInstance.dnd.crossInsertTarget()).toEqual({ containerId: 'REVIEW', index: 0 });
+    expect(reviewColEl.className).toContain('border-primary');
+
+    window.dispatchEvent(
+      new PointerEvent('pointerup', {
+        bubbles: true,
+        pointerId: 7,
+        pointerType: 'mouse',
+        clientX: targetX,
+        clientY: targetY,
+      }),
+    );
+    fixture.detectChanges();
+
+    expect(reordered.length).toBe(1);
+    expect(reordered[0].items).toEqual([{ id: 't1', status: 'REVIEW', position: 0 }]);
+
+    fixture.destroy();
+    hostEl.remove();
+  });
 });

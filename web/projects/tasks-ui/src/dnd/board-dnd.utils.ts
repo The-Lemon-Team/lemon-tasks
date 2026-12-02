@@ -86,20 +86,110 @@ export function findContainerOfId(containers: DraftContainers, id: string): stri
   return null;
 }
 
+export interface TargetContainerHitOptions {
+  /** Dragged item's vertical bounds `[itemTop, itemBottom]` in viewport coordinates. */
+  itemTop?: number;
+  itemBottom?: number;
+  /** Live pointer coordinates in viewport coordinates. */
+  pointerX?: number;
+  pointerY?: number;
+  /** Scrollable board viewport bounds; enables matching anywhere in a column's vertical lane. */
+  boardBounds?: {
+    left: number;
+    right: number;
+    top: number;
+    bottom: number;
+  } | null;
+}
+
+interface CandidateScore {
+  hDist: number;
+  vDist: number;
+}
+
+function evaluateContainerCandidate(
+  cx: number,
+  cy: number,
+  left: number,
+  right: number,
+  top: number,
+  bottom: number,
+  options?: TargetContainerHitOptions,
+): CandidateScore | null {
+  const rawHDist = cx < left ? left - cx : cx > right ? cx - right : 0;
+  let hDist = rawHDist;
+  if (hDist > 32) {
+    const px = options?.pointerX;
+    if (px === undefined || px < left || px > right) {
+      return null;
+    }
+    // Keep rawHDist (> 32) so any container within horizontal center tolerance still wins
+    hDist = rawHDist;
+  }
+
+  const rawVDist = cy < top ? top - cy : cy > bottom ? cy - bottom : 0;
+  const vDist = rawVDist <= 12 ? 0 : rawVDist;
+
+  if (vDist <= 48) {
+    return { hDist, vDist };
+  }
+
+  const itemTop = options?.itemTop;
+  const itemBottom = options?.itemBottom;
+  const overlapsItemY =
+    itemTop !== undefined &&
+    itemBottom !== undefined &&
+    itemBottom >= top - 12 &&
+    itemTop <= bottom + 12;
+
+  const px = options?.pointerX;
+  const py = options?.pointerY;
+  const pointerOverColumn =
+    px !== undefined &&
+    py !== undefined &&
+    px >= left - 24 &&
+    px <= right + 24 &&
+    py >= top - 40 &&
+    py <= bottom + 40;
+
+  const board = options?.boardBounds;
+  const withinBoardY = Boolean(
+    board &&
+      ((cy >= board.top - 48 && cy <= board.bottom + 48) ||
+        (py !== undefined && py >= board.top - 24 && py <= board.bottom + 24) ||
+        (itemTop !== undefined &&
+          itemBottom !== undefined &&
+          itemBottom >= board.top &&
+          itemTop <= board.bottom)),
+  );
+
+  if (overlapsItemY || pointerOverColumn || withinBoardY) {
+    return { hDist, vDist };
+  }
+
+  return null;
+}
+
+function isBetterContainerScore(next: CandidateScore, best: CandidateScore | null): boolean {
+  if (!best) return true;
+  if (next.hDist !== best.hDist) return next.hDist < best.hDist;
+  return next.vDist < best.vDist;
+}
+
 /**
- * Resolves the hovered container using the floating card's visual center `(cx, cy)`
- * against live container DOM rects (with generous horizontal/vertical tolerance so
- * grabbing a card near its edge never blocks reaching slot 0 or slot N).
+ * Resolves the hovered container using the floating card's visual center `(cx, cy)`,
+ * item vertical overlap, pointer position, and optional board viewport bounds so tall
+ * cards and drags into short/empty column lanes activate reliably.
  */
 export function findTargetContainer(
   cx: number,
   cy: number,
   containerNodes: ReadonlyMap<string, HTMLElement>,
   containerIds: readonly string[],
+  options?: TargetContainerHitOptions,
 ): string | null {
-  let matched: string | null = null;
-  let nearestEdge: string | null = null;
-  let nearestEdgeDist = 48;
+  let bestId: string | null = null;
+  let bestScore: CandidateScore | null = null;
 
   for (const cid of containerIds) {
     const el = containerNodes.get(cid);
@@ -107,21 +197,22 @@ export function findTargetContainer(
     const rect = el.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) continue;
 
-    if (cx >= rect.left - 24 && cx <= rect.right + 24 && cy >= rect.top - 12 && cy <= rect.bottom + 12) {
-      matched = cid;
-      break;
-    }
-
-    if (cx >= rect.left - 32 && cx <= rect.right + 32) {
-      const vDist = cy < rect.top ? rect.top - cy : cy > rect.bottom ? cy - rect.bottom : 0;
-      if (vDist < nearestEdgeDist) {
-        nearestEdgeDist = vDist;
-        nearestEdge = cid;
-      }
+    const score = evaluateContainerCandidate(
+      cx,
+      cy,
+      rect.left,
+      rect.right,
+      rect.top,
+      rect.bottom,
+      options,
+    );
+    if (score && isBetterContainerScore(score, bestScore)) {
+      bestScore = score;
+      bestId = cid;
     }
   }
 
-  return matched ?? nearestEdge;
+  return bestId;
 }
 
 /**
@@ -134,10 +225,10 @@ export function findTargetContainerCached(
   cachedContainers: ReadonlyMap<string, CachedContainerRect>,
   containerIds: readonly string[],
   boardScrollDeltaX: number,
+  options?: TargetContainerHitOptions,
 ): string | null {
-  let matched: string | null = null;
-  let nearestEdge: string | null = null;
-  let nearestEdgeDist = 48;
+  let bestId: string | null = null;
+  let bestScore: CandidateScore | null = null;
 
   for (const cid of containerIds) {
     const rect = cachedContainers.get(cid);
@@ -146,21 +237,22 @@ export function findTargetContainerCached(
     const left = rect.left - boardScrollDeltaX;
     const right = rect.right - boardScrollDeltaX;
 
-    if (cx >= left - 24 && cx <= right + 24 && cy >= rect.top - 12 && cy <= rect.bottom + 12) {
-      matched = cid;
-      break;
-    }
-
-    if (cx >= left - 32 && cx <= right + 32) {
-      const vDist = cy < rect.top ? rect.top - cy : cy > rect.bottom ? cy - rect.bottom : 0;
-      if (vDist < nearestEdgeDist) {
-        nearestEdgeDist = vDist;
-        nearestEdge = cid;
-      }
+    const score = evaluateContainerCandidate(
+      cx,
+      cy,
+      left,
+      right,
+      rect.top,
+      rect.bottom,
+      options,
+    );
+    if (score && isBetterContainerScore(score, bestScore)) {
+      bestScore = score;
+      bestId = cid;
     }
   }
 
-  return matched ?? nearestEdge;
+  return bestId;
 }
 
 /**

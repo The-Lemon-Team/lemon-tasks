@@ -572,6 +572,13 @@ export class TrelloDndController<T> {
             this.cachedContainers,
             containerIds,
             boardScrollDeltaX,
+            {
+              itemTop: this.currentOverlayY,
+              itemBottom: this.currentOverlayY + this.initialHeight,
+              pointerX: this.latestClientX,
+              pointerY: this.latestClientY,
+              boardBounds: this.boardScrollRect,
+            },
           );
     const activeId = this.pendingDrag.id;
 
