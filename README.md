@@ -24,3 +24,16 @@ npm run test:server
 npm run build:web
 npm run test:web
 ```
+
+## Economy → Tasks reconciliation
+After migrating SpaceTask bounties from `lemon-economy`, the cards can drift (statuses, checklist
+completion, performers). The idempotent reconciliation script never moves a card backwards, never
+un-completes local work, and never removes local performers:
+
+```bash
+node scripts/reconcile-economy.mjs          # dry run: prints the exact plan
+node scripts/reconcile-economy.mjs --apply  # applies the plan and verifies idempotency
+```
+
+`TASKS_API_URL` (default `http://127.0.0.1:3030/api`) and `ECONOMY_API_URL` (default
+`http://127.0.0.1:3020/api`) override the endpoints.
