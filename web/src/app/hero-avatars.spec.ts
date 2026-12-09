@@ -3,9 +3,15 @@ import { TaskTrackerAccountView, TaskView } from '@lemon/tasks-sdk';
 import {
   TaskCardComponent,
   TaskCardHeroInterestEvent,
+  TaskCommentsComponent,
   TaskTodoChecklistComponent,
 } from '@lemon/tasks-ui';
-import { CloudThemedSelectComponent, HeroAvatarStackComponent } from '@lemon/universe-ui';
+import {
+  CloudThemedSelectComponent,
+  HeroAvatarStackComponent,
+  registerRealActorAvatar,
+  registerRealActorAvatars,
+} from '@lemon/universe-ui';
 
 const MOCK_ACCOUNTS: TaskTrackerAccountView[] = [
   {
@@ -224,5 +230,51 @@ describe('Hero Avatars Stack & Interactive Select Integration', () => {
     expect(opts.length).toBe(1);
     expect(opts[0].textContent).toContain('Юка');
     fixture.destroy();
+  });
+
+  it('resolves live registered hero avatar in TaskCommentsComponent even when authorAvatar stores icon key', async () => {
+    await TestBed.configureTestingModule({
+      imports: [TaskCommentsComponent],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(TaskCommentsComponent);
+    fixture.componentRef.setInput('comments', [
+      {
+        id: 'cmt-ansy-1',
+        taskId: 't-1',
+        parentCommentId: null,
+        authorAccountId: 'acc-task-ansy',
+        authorActorId: 'actor-ansy',
+        authorName: 'Анси (Ansy)',
+        authorAvatar: 'ansy',
+        body: 'Проверяем аватар',
+        mediaAttachments: [],
+        likesCount: 0,
+        likedByAccountIds: [],
+        isPinned: false,
+        isEdited: false,
+        createdAt: '2026-12-07T00:00:00.000Z',
+        updatedAt: '2026-12-07T00:00:00.000Z',
+      },
+    ]);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('lemon-actor-avatar svg')).toBeTruthy();
+
+    try {
+      registerRealActorAvatars([
+        { id: 'actor-ansy', avatarIcon: 'ansy', avatarImageUrl: '/api/media/ansy-live/file/full' },
+      ]);
+      fixture.detectChanges();
+
+      const img = el.querySelector('lemon-actor-avatar img') as HTMLImageElement | null;
+      expect(img).toBeTruthy();
+      expect(img?.getAttribute('src')).toBe('/api/media/ansy-live/file/full');
+    } finally {
+      registerRealActorAvatar('actor-ansy', null);
+      registerRealActorAvatar('ansy', null);
+      fixture.destroy();
+    }
   });
 });

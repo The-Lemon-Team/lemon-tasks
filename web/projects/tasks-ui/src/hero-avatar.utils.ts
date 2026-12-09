@@ -20,9 +20,13 @@ export function resolveBasicHeroAvatarIcon(
   return 'alexey';
 }
 
+const IMAGE_SOURCE_RE =
+  /^(?:\/|https?:\/\/|data:image\/|blob:)|\.(?:png|jpe?g|webp|gif|avif)(?:[?#].*)?$/i;
+
 export function resolveBasicHeroImageUrl(imageUrl?: string | null): string | null {
   const clean = imageUrl?.trim();
-  return clean || null;
+  if (!clean || !IMAGE_SOURCE_RE.test(clean)) return null;
+  return clean;
 }
 
 export function towerToTone(tower?: string | null): CloudSelectTone {

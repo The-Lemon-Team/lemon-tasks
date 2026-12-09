@@ -15,6 +15,7 @@ import {
   TaskView,
 } from '@lemon/tasks-sdk';
 import { firstValueFrom } from 'rxjs';
+import { registerRealActorAvatars } from '@lemon/universe-ui';
 
 export interface SeasonsOverviewResponse {
   connected: boolean;
@@ -103,6 +104,7 @@ export class TasksApiService {
         firstValueFrom(this.http.get<TaskTrackerAccountView[]>(`${this.apiBase}/accounts`)),
       ]);
       this.boards.set(boards);
+      registerRealActorAvatars(accounts);
       this.accounts.set(accounts);
       if (!accounts.some((a) => a.id === this.activeAccountId()) && accounts.length > 0) {
         this.activeAccountId.set(accounts[0].id);
@@ -153,6 +155,7 @@ export class TasksApiService {
           : [...prev, ws.board],
       );
       this.tasks.set(ws.tasks);
+      registerRealActorAvatars(ws.accounts);
       this.accounts.set(ws.accounts);
       if (!ws.accounts.some((a) => a.id === this.activeAccountId()) && ws.accounts.length > 0) {
         this.activeAccountId.set(ws.accounts[0].id);
@@ -390,6 +393,7 @@ export class TasksApiService {
     const accounts = await firstValueFrom(
       this.http.post<TaskTrackerAccountView[]>(`${this.apiBase}/accounts/sync-heroes`, {}),
     );
+    registerRealActorAvatars(accounts);
     this.accounts.set(accounts);
     return accounts;
   }

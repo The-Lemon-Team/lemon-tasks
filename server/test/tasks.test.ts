@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { ACTORS_SEED } from '@lemon/heroes-sdk';
 import { buildCommentForest } from '@lemon/tasks-sdk';
 import { DatabaseService } from '../src/database/database.service';
 import { FlowsIntegrationService } from '../src/integrations/flows-integration.service';
@@ -174,7 +175,13 @@ test('All @lemon/heroes-sdk characters are loaded with avatars and checklist tod
   assert.ok(accounts.length >= 24, `Expected >=24 hero accounts, got ${accounts.length}`);
   assert.ok(accounts.some((a) => a.actorId === 'actor-zeus' && a.avatarIcon === 'zeus'));
   assert.ok(accounts.some((a) => a.actorId === 'actor-yuka' && a.avatarIcon === 'yuka'));
-  assert.ok(accounts.some((a) => a.actorId === 'actor-alisa' && a.avatarImageUrl === '/avatars/alisa.png'));
+  const alisaSeed = ACTORS_SEED.find((actor) => actor.id === 'actor-alisa');
+  assert.ok(alisaSeed?.avatarImageUrl);
+  assert.ok(
+    accounts.some(
+      (a) => a.actorId === 'actor-alisa' && a.avatarImageUrl === alisaSeed.avatarImageUrl,
+    ),
+  );
 
   const created = await tasks.createTask({
     boardId: 'board-lemon-stack',
@@ -310,4 +317,42 @@ test('Tower boards are seeded for GENESIS, FIRE, WATER, AIR (WIND), EARTH and Sp
   });
   assert.equal(report2.tasksMigrated, 0);
   assert.equal(report2.tasksSkipped, 1);
+});
+
+test('Hero sync updates existing account avatarImageUrl when Lemon Heroes returns a new avatar URL', async () => {
+  const { tasks } = createFixture();
+  await tasks.bindAccount({
+    id: 'acc-task-ansy',
+    handle: 'ansy_biz',
+    displayName: 'Анси (Ansy)',
+    actorId: 'actor-ansy',
+    towerElement: 'FIRE',
+    avatarIcon: 'ansy',
+    avatarImageUrl: '/api/media/old-ansy/file/full',
+  });
+
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = (async () =>
+    new Response(
+      JSON.stringify([
+        {
+          id: 'actor-ansy',
+          handle: 'ansy_biz',
+          name: 'Анси (Ansy)',
+          avatarIcon: 'ansy',
+          avatarImageUrl: '/api/media/new-ansy/file/full',
+          tower: 'FIRE',
+          title: 'Менеджер Связей',
+        },
+      ]),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
+    )) as typeof fetch;
+
+  try {
+    const accounts = await tasks.syncHeroesFromSdk(true);
+    const ansy = accounts.find((a) => a.actorId === 'actor-ansy');
+    assert.equal(ansy?.avatarImageUrl, '/api/media/new-ansy/file/full');
+  } finally {
+    globalThis.fetch = origFetch;
+  }
 });

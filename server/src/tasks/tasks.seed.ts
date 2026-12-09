@@ -72,7 +72,7 @@ const LEGACY_ACCOUNT_OVERRIDES: Record<
   'actor-antigravity-agent': {
     id: 'acc-task-antigravity-agent',
     handle: 'antigravity_agent',
-    displayName: 'Antigravity Agent',
+    displayName: 'AI Agents',
     towerElement: 'GENESIS',
     roleLabel: 'ИИ-агент разработки Lemon Stack',
   },

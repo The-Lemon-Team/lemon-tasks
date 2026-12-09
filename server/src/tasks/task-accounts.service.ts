@@ -73,8 +73,8 @@ export class TaskAccountsService {
     }
     this.ctx.mem.accounts.set(existing.id, {
       ...existing,
-      avatarIcon: existing.avatarIcon || mapped.avatarIcon,
-      avatarImageUrl: existing.avatarImageUrl || mapped.avatarImageUrl,
+      avatarIcon: mapped.avatarIcon || existing.avatarIcon,
+      avatarImageUrl: mapped.avatarImageUrl || existing.avatarImageUrl,
       towerElement: existing.towerElement || mapped.towerElement,
       roleLabel: existing.roleLabel || mapped.roleLabel,
     });
@@ -88,8 +88,8 @@ export class TaskAccountsService {
        (id, handle, display_name, actor_id, profile_id, tower_element, avatar_icon, avatar_image_url, role_label, seasons_stream_slug, seasons_feed_slug)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
        ON CONFLICT (id) DO UPDATE SET
-         avatar_icon = COALESCE(NULLIF(task_tracker_accounts.avatar_icon, ''), EXCLUDED.avatar_icon),
-         avatar_image_url = COALESCE(NULLIF(task_tracker_accounts.avatar_image_url, ''), EXCLUDED.avatar_image_url),
+         avatar_icon = COALESCE(NULLIF(EXCLUDED.avatar_icon, ''), task_tracker_accounts.avatar_icon),
+         avatar_image_url = COALESCE(NULLIF(EXCLUDED.avatar_image_url, ''), task_tracker_accounts.avatar_image_url),
          tower_element = COALESCE(task_tracker_accounts.tower_element, EXCLUDED.tower_element),
          role_label = COALESCE(NULLIF(task_tracker_accounts.role_label, ''), EXCLUDED.role_label)`,
       [

@@ -15,7 +15,7 @@ services:
     environment:
       NODE_ENV: production
       PORT: 3030
-      DATABASE_URL: ${DATABASE_URL:-postgresql://lemon:lemon_dev_password@192.168.1.100:5444/lemon_tasks_db}
+      DATABASE_URL: ${DATABASE_URL:-postgresql://lemon:lemon_dev_password@postgres:5432/lemon_tasks_db}
       LEMON_SEASONS_URL: ${LEMON_SEASONS_URL:-http://host.docker.internal:3001}
       LEMON_SEASONS_TOKEN: ${LEMON_SEASONS_TOKEN:-lenta_adm_master_permanent_7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c}
       LEMON_MEDIA_HUB_URL: ${LEMON_MEDIA_HUB_URL:-http://host.docker.internal:3005}

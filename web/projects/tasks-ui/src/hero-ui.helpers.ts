@@ -1,4 +1,4 @@
-import { ACTORS_SEED, ArenaActorCardDto } from '@lemon/heroes-sdk';
+import { ACTORS_SEED, ArenaActorCardDto, getRegisteredRealHeroAvatar } from '@lemon/heroes-sdk';
 import {
   TaskPerformerView,
   TaskTodoItem,
@@ -63,6 +63,10 @@ export function resolveHeroImageUrl(
 ): string | null {
   const clean = resolveBasicHeroImageUrl(imageUrl);
   if (clean) return clean;
+  const registered =
+    getRegisteredRealHeroAvatar(actorId) ??
+    getRegisteredRealHeroAvatar(handle);
+  if (registered) return registered;
   return findHeroSeed(actorId, handle)?.avatarImageUrl ?? null;
 }
 
@@ -105,7 +109,7 @@ export function todoAssigneesToStackItems(
       result.push({
         id,
         avatarIcon: seed?.avatarIcon || slug,
-        imageUrl: seed?.avatarImageUrl ?? null,
+        imageUrl: resolveHeroImageUrl(seed?.avatarImageUrl, `actor-${slug}`, slug),
         displayName: seed?.name || id,
         subtitle: seed?.title ?? null,
         towerElement: seed?.tower ?? null,
