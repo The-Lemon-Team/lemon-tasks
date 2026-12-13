@@ -98,7 +98,7 @@ export const TASKS_MCP_TOOLS = [
   },
   {
     name: 'tasks_update_task',
-    description: 'Update task title, description, status, priority, todoItems, tags, or mediaAttachments.',
+    description: 'Update task title, description, status, priority, taskKind, todoItems, tags, mediaAttachments, dueDate, or towerElement.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -107,7 +107,12 @@ export const TASKS_MCP_TOOLS = [
         description: { type: 'string' },
         status: { type: 'string' },
         priority: { type: 'string', enum: ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] },
+        taskKind: { type: 'string', enum: ['TASK', 'STORY', 'BUG', 'EPIC', 'FLOW_TASK'] },
+        todoItems: { type: 'array', items: { type: 'object' } },
         tags: { type: 'array', items: { type: 'string' } },
+        mediaAttachments: { type: 'array', items: { type: 'object' } },
+        dueDate: { type: 'string' },
+        towerElement: { type: 'string' },
       },
       required: ['taskId'],
     },
@@ -261,19 +266,33 @@ export class TasksMcpExecutor {
   ) {}
 
   async handleJsonRpc(body: { id?: unknown; method: string; params?: Record<string, any> }) {
+    const isNotification =
+      body?.id === undefined && typeof body?.method === 'string' && body.method.startsWith('notifications/');
+    if (isNotification || (body?.id === undefined && typeof body?.method === 'string' && body.method === 'initialized')) {
+      return null;
+    }
+
     const id = body?.id ?? null;
     try {
       switch (body?.method) {
-        case 'initialize':
+        case 'initialize': {
+          const requestedVersion = String(body?.params?.protocolVersion ?? '');
+          const protocolVersion =
+            requestedVersion === '2025-03-26' || requestedVersion === '2024-11-05'
+              ? requestedVersion
+              : '2024-11-05';
           return {
             jsonrpc: '2.0',
             id,
             result: {
-              protocolVersion: '2024-11-05',
+              protocolVersion,
               capabilities: { tools: {} },
               serverInfo: { name: 'lemon-tasks-mcp', version: '0.1.0' },
             },
           };
+        }
+        case 'ping':
+          return { jsonrpc: '2.0', id, result: {} };
         case 'tools/list':
           return { jsonrpc: '2.0', id, result: { tools: TASKS_MCP_TOOLS } };
         case 'tools/call': {
@@ -290,6 +309,7 @@ export class TasksMcpExecutor {
           };
         }
         default:
+          if (body?.id === undefined) return null;
           return {
             jsonrpc: '2.0',
             id,
@@ -327,8 +347,10 @@ export class TasksMcpExecutor {
         void this.seasons.syncTaskToSeasons(created);
         return created;
       }
-      case 'tasks_update_task':
-        return this.tasks.updateTask(String(args.taskId), args as any);
+      case 'tasks_update_task': {
+        const { taskId, ...patch } = args;
+        return this.tasks.updateTask(String(taskId), patch as any);
+      }
       case 'tasks_delete_task':
         return this.tasks.deleteTask(String(args.taskId));
       case 'tasks_assign_performer':

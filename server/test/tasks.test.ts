@@ -1,11 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import * as http from 'node:http';
 import { ACTORS_SEED } from '@lemon/heroes-sdk';
 import { buildCommentForest } from '@lemon/tasks-sdk';
 import { DatabaseService } from '../src/database/database.service';
 import { FlowsIntegrationService } from '../src/integrations/flows-integration.service';
 import { SeasonsIntegrationService } from '../src/integrations/seasons-integration.service';
-import { TasksMcpExecutor } from '../src/mcp/tasks-mcp.executor';
+import { TASKS_MCP_TOOLS, TasksMcpExecutor } from '../src/mcp/tasks-mcp.executor';
+import { createTasksMcpHttpServer } from '../src/mcp/tasks-mcp.http';
 import { TasksBusService } from '../src/tasks/tasks-bus.service';
 import { TasksService } from '../src/tasks/tasks.service';
 
@@ -398,4 +400,106 @@ test('TaskTodoItem preserves optional per-todo economy payout metadata (rewards,
   const item2 = created.todoItems.find((t) => t.id === 'todo-character')!;
   assert.equal(item2.rewards, undefined);
   assert.equal(item2.payoutTxIds, undefined);
+});
+
+test('MCP executor handles notifications, ping, protocol negotiation, and full tasks_update_task schema', async () => {
+  const { mcp } = createFixture();
+
+  const init2025 = (await mcp.handleJsonRpc({
+    id: 1,
+    method: 'initialize',
+    params: { protocolVersion: '2025-03-26' },
+  })) as any;
+  assert.equal(init2025.result.protocolVersion, '2025-03-26');
+
+  const notif = await mcp.handleJsonRpc({ method: 'notifications/initialized' });
+  assert.equal(notif, null);
+
+  const ping = (await mcp.handleJsonRpc({ id: 2, method: 'ping' })) as any;
+  assert.deepEqual(ping.result, {});
+
+  const updateSchema = TASKS_MCP_TOOLS.find((tool) => tool.name === 'tasks_update_task');
+  assert.ok(updateSchema?.inputSchema.properties.todoItems);
+  assert.ok(updateSchema?.inputSchema.properties.mediaAttachments);
+  assert.ok(updateSchema?.inputSchema.properties.taskKind);
+
+  const updated = (await mcp.handleJsonRpc({
+    id: 3,
+    method: 'tools/call',
+    params: {
+      name: 'tasks_update_task',
+      arguments: {
+        taskId: 'task-lt-2',
+        todoItems: [{ title: 'Проверить кириллицу в MCP', completed: false }],
+      },
+    },
+  })) as any;
+  assert.equal(updated.result.structuredContent.todoItems[0].title, 'Проверить кириллицу в MCP');
+});
+
+test('MCP HTTP bridge preserves split multibyte UTF-8 chunks and follows Streamable HTTP status codes', async () => {
+  let receivedBody = '';
+  const upstream = http.createServer((req, res) => {
+    const chunks: Buffer[] = [];
+    req.on('data', (chunk) => chunks.push(chunk));
+    req.on('end', () => {
+      receivedBody = Buffer.concat(chunks).toString('utf8');
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ jsonrpc: '2.0', id: 1, result: { echo: JSON.parse(receivedBody).params.text } }));
+    });
+  });
+
+  await new Promise<void>((resolve) => upstream.listen(0, '127.0.0.1', resolve));
+  const upstreamPort = (upstream.address() as { port: number }).port;
+  const proxy = createTasksMcpHttpServer(`http://127.0.0.1:${upstreamPort}`);
+  await new Promise<void>((resolve) => proxy.listen(0, '127.0.0.1', resolve));
+  const proxyPort = (proxy.address() as { port: number }).port;
+
+  try {
+    // Send a Cyrillic payload split right across a 2-byte UTF-8 boundary
+    const payload = Buffer.from(
+      JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { text: 'что именно произошло' } }),
+      'utf8',
+    );
+    const cyrillicStart = payload.indexOf(Buffer.from('произошло', 'utf8'));
+    const splitPoint = cyrillicStart + 1; // intentionally mid-character
+
+    const responseText = await new Promise<string>((resolve, reject) => {
+      const req = http.request(
+        {
+          hostname: '127.0.0.1',
+          port: proxyPort,
+          path: '/mcp',
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Content-Length': payload.length },
+        },
+        (res) => {
+          const chunks: Buffer[] = [];
+          res.on('data', (c) => chunks.push(c));
+          res.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+        },
+      );
+      req.on('error', reject);
+      req.write(payload.subarray(0, splitPoint));
+      setTimeout(() => {
+        req.end(payload.subarray(splitPoint));
+      }, 10);
+    });
+
+    assert.equal(JSON.parse(responseText).result.echo, 'что именно произошло');
+    assert.ok(!receivedBody.includes('\uFFFD'));
+
+    const notifRes = await fetch(`http://127.0.0.1:${proxyPort}/mcp`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }),
+    });
+    assert.equal(notifRes.status, 202);
+
+    const getRes = await fetch(`http://127.0.0.1:${proxyPort}/mcp`, { method: 'GET' });
+    assert.equal(getRes.status, 405);
+  } finally {
+    proxy.close();
+    upstream.close();
+  }
 });
