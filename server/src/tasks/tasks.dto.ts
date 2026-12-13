@@ -4,6 +4,7 @@ import {
   IsBoolean,
   IsIn,
   IsInt,
+  IsNumber,
   IsOptional,
   IsString,
   Min,
@@ -124,6 +125,17 @@ export class UpdateBoardDto {
   timelineBoardId?: string;
 }
 
+export class TaskTodoRewardDto {
+  @ApiProperty({ example: 'WP' })
+  @IsString()
+  currency: string;
+
+  @ApiProperty({ example: 150 })
+  @IsNumber()
+  @Min(0)
+  amount: number;
+}
+
 export class TaskTodoItemDto {
   @ApiPropertyOptional()
   @IsOptional()
@@ -179,6 +191,29 @@ export class TaskTodoItemDto {
   @IsOptional()
   @IsString()
   assigneeAccountId?: string;
+
+  @ApiPropertyOptional({ type: [TaskTodoRewardDto] })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => TaskTodoRewardDto)
+  rewards?: TaskTodoRewardDto[];
+
+  @ApiPropertyOptional({ type: [String] })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  payoutTxIds?: string[];
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  paidAt?: string | null;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  economyPoolId?: string | null;
 }
 
 export class TaskMediaAttachmentDto {

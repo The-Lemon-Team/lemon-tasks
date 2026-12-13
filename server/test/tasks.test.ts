@@ -356,3 +356,46 @@ test('Hero sync updates existing account avatarImageUrl when Lemon Heroes return
     globalThis.fetch = origFetch;
   }
 });
+
+test('TaskTodoItem preserves optional per-todo economy payout metadata (rewards, payoutTxIds, paidAt, economyPoolId)', async () => {
+  const { tasks } = createFixture();
+  const created = await tasks.createTask({
+    boardId: 'board-tower-air',
+    title: 'Работы портфолио Юноши + посты в Vibe-Roomer',
+    status: 'IN_PROGRESS',
+    towerElement: 'AIR',
+    todoItems: [
+      {
+        id: 'todo-colossal-head',
+        title: 'Колоссальная голова (Архетипы × Композиция)',
+        completed: true,
+        rewards: [
+          { currency: 'ap', amount: 150 },
+          { currency: 'wp', amount: 150 },
+        ],
+        payoutTxIds: ['tx-ap-1', 'tx-wp-1'],
+        paidAt: '2026-12-12T22:00:00.000Z',
+        economyPoolId: 'pool-air-dec',
+      },
+      {
+        id: 'todo-character',
+        title: 'Персонаж',
+        completed: false,
+      },
+    ],
+  });
+
+  const item1 = created.todoItems.find((t) => t.id === 'todo-colossal-head')!;
+  assert.ok(item1);
+  assert.deepEqual(item1.rewards, [
+    { currency: 'AP', amount: 150 },
+    { currency: 'WP', amount: 150 },
+  ]);
+  assert.deepEqual(item1.payoutTxIds, ['tx-ap-1', 'tx-wp-1']);
+  assert.equal(item1.paidAt, '2026-12-12T22:00:00.000Z');
+  assert.equal(item1.economyPoolId, 'pool-air-dec');
+
+  const item2 = created.todoItems.find((t) => t.id === 'todo-character')!;
+  assert.equal(item2.rewards, undefined);
+  assert.equal(item2.payoutTxIds, undefined);
+});

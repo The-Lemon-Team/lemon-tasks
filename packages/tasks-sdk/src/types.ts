@@ -67,6 +67,11 @@ export interface TaskPerformerView {
   assignedAt: string;
 }
 
+export interface TaskTodoRewardItem {
+  currency: string;
+  amount: number;
+}
+
 export interface TaskTodoItem {
   id: string;
   title: string;
@@ -83,6 +88,10 @@ export interface TaskTodoItem {
   completedBy?: string | null;
   createdAt?: string;
   completedAt?: string | null;
+  rewards?: TaskTodoRewardItem[];
+  payoutTxIds?: string[];
+  paidAt?: string | null;
+  economyPoolId?: string | null;
 }
 
 export interface TaskMediaAttachment {

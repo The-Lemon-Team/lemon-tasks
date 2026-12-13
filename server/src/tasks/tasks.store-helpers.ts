@@ -74,6 +74,25 @@ export function normalizeTodoItems(raw: any[] | undefined, authorFallback?: stri
         .map((v) => (typeof v === 'string' ? v.trim() : ''))
         .filter(Boolean);
       const assigneeAccountIds = Array.from(new Set(rawAssignees));
+      const rewards = Array.isArray(item.rewards)
+        ? item.rewards
+            .filter((r: any) => r && typeof r.currency === 'string' && r.currency.trim() && Number(r.amount) > 0)
+            .map((r: any) => ({ currency: r.currency.trim().toUpperCase(), amount: Number(r.amount) }))
+        : undefined;
+      const payoutTxIds = Array.isArray(item.payoutTxIds)
+        ? Array.from(
+            new Set(
+              item.payoutTxIds
+                .map((v: any) => (typeof v === 'string' ? v.trim() : ''))
+                .filter(Boolean),
+            ),
+          ) as string[]
+        : undefined;
+      const paidAt = typeof item.paidAt === 'string' && item.paidAt.trim() ? item.paidAt.trim() : undefined;
+      const economyPoolId =
+        typeof item.economyPoolId === 'string' && item.economyPoolId.trim()
+          ? item.economyPoolId.trim()
+          : undefined;
       return {
         id: item.id || `todo-${Date.now()}-${idx + 1}`,
         title: item.title.trim(),
@@ -90,6 +109,10 @@ export function normalizeTodoItems(raw: any[] | undefined, authorFallback?: stri
         completedBy: item.completedBy ?? (completed ? 'manual' : null),
         createdAt: item.createdAt || now,
         completedAt: completed ? item.completedAt || now : null,
+        ...(rewards && rewards.length > 0 ? { rewards } : {}),
+        ...(payoutTxIds && payoutTxIds.length > 0 ? { payoutTxIds } : {}),
+        ...(paidAt ? { paidAt } : {}),
+        ...(economyPoolId ? { economyPoolId } : {}),
       };
     });
 }
