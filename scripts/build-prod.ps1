@@ -41,7 +41,7 @@ try {
     $webPkgs = @(
       "..\lemon-themes",
       "..\lemon-heroes\packages\heroes-sdk",
-      "..\lemon-universe\packages\universe-ui"
+      "..\lemon-universal\packages\universe-ui"
     )
 
     function Pack-LocalPkg {
