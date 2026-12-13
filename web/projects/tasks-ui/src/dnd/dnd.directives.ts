@@ -107,18 +107,43 @@ export class LemonDndOverlayDirective<T = unknown> implements OnDestroy {
   }
 }
 
+function hasScrollableVerticalDescendant(
+  target: HTMLElement | null,
+  boundary: HTMLElement,
+): boolean {
+  let cursor = target;
+  while (cursor && cursor !== boundary) {
+    if (cursor.tagName === 'TEXTAREA' || cursor.tagName === 'SELECT') {
+      return true;
+    }
+    if (cursor.hasAttribute('data-no-board-wheel')) {
+      return true;
+    }
+    if (cursor.scrollHeight > cursor.clientHeight + 2 && typeof getComputedStyle === 'function') {
+      const overflowY = getComputedStyle(cursor).overflowY;
+      if (overflowY === 'auto' || overflowY === 'scroll') {
+        return true;
+      }
+    }
+    cursor = cursor.parentElement;
+  }
+  return false;
+}
+
 @Directive({
   selector: '[lemonDndBoardScroll]',
   standalone: true,
 })
 export class LemonDndBoardScrollDirective implements OnDestroy {
   private readonly el = inject(ElementRef<HTMLElement>);
+  private readonly ngZone = inject(NgZone);
 
   readonly dnd = input.required<TrelloDndController<any> | readonly TrelloDndController<any>[]>({
     alias: 'lemonDndBoardScroll',
   });
 
   private registered: TrelloDndController<any>[] = [];
+  private wheelCleanup: (() => void) | null = null;
 
   constructor() {
     effect(() => {
@@ -134,9 +159,58 @@ export class LemonDndBoardScrollDirective implements OnDestroy {
       }
       this.registered = next;
     });
+
+    // Attach wheel handler outside Angular zone with passive: false so horizontal wheel/Shift+wheel
+    // over tasklists scrolls the board smoothly without triggering change detection.
+    this.ngZone.runOutsideAngular(() => {
+      const boardEl = this.el.nativeElement;
+      const onWheel = (event: WheelEvent) => {
+        if (event.ctrlKey || event.metaKey || event.defaultPrevented) return;
+        const maxScrollLeft = boardEl.scrollWidth - boardEl.clientWidth;
+        if (maxScrollLeft <= 1) return;
+
+        const lineMultiplier =
+          event.deltaMode === 1 ? 28 : event.deltaMode === 2 ? boardEl.clientWidth * 0.8 : 1;
+
+        if (event.shiftKey && event.deltaY !== 0 && Math.abs(event.deltaX) < 0.5) {
+          const delta = event.deltaY * lineMultiplier;
+          const next = Math.max(0, Math.min(maxScrollLeft, boardEl.scrollLeft + delta));
+          if (Math.abs(next - boardEl.scrollLeft) >= 0.5) {
+            boardEl.scrollLeft = next;
+          }
+          event.preventDefault();
+          return;
+        }
+
+        if (Math.abs(event.deltaY) <= Math.abs(event.deltaX) || event.deltaY === 0) {
+          return;
+        }
+
+        const target = event.target as HTMLElement | null;
+        if (hasScrollableVerticalDescendant(target, boardEl)) {
+          return;
+        }
+
+        const delta = event.deltaY * lineMultiplier;
+        const next = Math.max(0, Math.min(maxScrollLeft, boardEl.scrollLeft + delta));
+        if (Math.abs(next - boardEl.scrollLeft) < 0.5) {
+          return;
+        }
+
+        boardEl.scrollLeft = next;
+        event.preventDefault();
+      };
+
+      boardEl.addEventListener('wheel', onWheel, { passive: false });
+      this.wheelCleanup = () => {
+        boardEl.removeEventListener('wheel', onWheel);
+      };
+    });
   }
 
   ngOnDestroy(): void {
+    this.wheelCleanup?.();
+    this.wheelCleanup = null;
     for (const ctrl of this.registered) {
       ctrl.registerBoardScroll(null);
     }

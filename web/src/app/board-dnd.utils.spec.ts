@@ -770,4 +770,88 @@ describe('Board DnD Utils (lemon-feed port)', () => {
     fixture.destroy();
     hostEl.remove();
   });
+
+  it('supports horizontal board scrolling over tasklists via Shift+wheel, non-overflowing wheel, and overscroll-y-contain', () => {
+    const board: TaskBoardView = {
+      id: 'board-scroll',
+      slug: 'board-scroll',
+      title: 'Board Scroll',
+      description: null,
+      keyPrefix: 'SCR',
+      columns: [
+        { id: 'TODO', title: 'К выполнению', color: 'sky', order: 0 },
+        { id: 'IN_PROGRESS', title: 'В работе', color: 'amber', order: 1 },
+        { id: 'IN_REVIEW', title: 'Ревью', color: 'indigo', order: 2 },
+        { id: 'DONE', title: 'Готово', color: 'emerald', order: 3 },
+      ],
+      towerElement: null,
+      seasonsStreamSlug: 'lemon-tasks',
+      seasonsFeedSlug: 'tasks-board-scroll',
+      defaultFlowId: null,
+      timelineBoardId: null,
+      tasksCount: 1,
+      createdAt: '2026-12-01T00:00:00.000Z',
+      updatedAt: '2026-12-01T00:00:00.000Z',
+    };
+
+    const manyTasks = Array.from({ length: 12 }, (_, i) => makeTask(`t-${i}`, 'TODO', i * 10));
+
+    TestBed.configureTestingModule({
+      imports: [TasksBoardComponent],
+    });
+    const fixture = TestBed.createComponent(TasksBoardComponent);
+    fixture.componentRef.setInput('board', board);
+    fixture.componentRef.setInput('tasks', manyTasks);
+    fixture.componentRef.setInput('accounts', []);
+
+    const hostEl = fixture.nativeElement as HTMLElement;
+    hostEl.style.width = '500px';
+    hostEl.style.height = '260px';
+    hostEl.style.display = 'block';
+    document.body.appendChild(hostEl);
+    fixture.detectChanges();
+
+    const sectionEl = hostEl.querySelector('section') as HTMLElement;
+    const columnScrolls = Array.from(hostEl.querySelectorAll('.lemon-column-scroll')) as HTMLElement[];
+    expect(columnScrolls.length).toBe(4);
+    expect(columnScrolls[0].className).toContain('overscroll-y-contain');
+    expect(columnScrolls[0].className).toContain('overflow-x-hidden');
+    expect(columnScrolls[0].className).not.toContain('overscroll-contain');
+
+    // 1) Plain vertical wheel over vertically scrollable column must NOT scroll board horizontally
+    const tallCard = columnScrolls[0].querySelector('lemon-task-card') as HTMLElement;
+    const verticalWheel = new WheelEvent('wheel', {
+      bubbles: true,
+      cancelable: true,
+      deltaY: 100,
+    });
+    tallCard.dispatchEvent(verticalWheel);
+    expect(verticalWheel.defaultPrevented).toBeFalse();
+    expect(sectionEl.scrollLeft).toBe(0);
+
+    // 2) Shift + wheel over vertically scrollable column MUST scroll board horizontally
+    const shiftWheel = new WheelEvent('wheel', {
+      bubbles: true,
+      cancelable: true,
+      deltaY: 120,
+      shiftKey: true,
+    });
+    tallCard.dispatchEvent(shiftWheel);
+    expect(shiftWheel.defaultPrevented).toBeTrue();
+    expect(sectionEl.scrollLeft).toBeGreaterThan(0);
+
+    // 3) Plain vertical wheel over empty/non-scrollable tasklist column MUST scroll board horizontally
+    const beforeLeft = sectionEl.scrollLeft;
+    const nonScrollableColWheel = new WheelEvent('wheel', {
+      bubbles: true,
+      cancelable: true,
+      deltaY: 90,
+    });
+    columnScrolls[1].dispatchEvent(nonScrollableColWheel);
+    expect(nonScrollableColWheel.defaultPrevented).toBeTrue();
+    expect(sectionEl.scrollLeft).toBeGreaterThan(beforeLeft);
+
+    fixture.destroy();
+    hostEl.remove();
+  });
 });
