@@ -12,8 +12,10 @@ export const TASKS_TABLE_STATEMENTS: string[] = [
     seasons_stream_slug TEXT NOT NULL DEFAULT 'lemon-tasks',
     seasons_feed_slug TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    is_archived BOOLEAN NOT NULL DEFAULT FALSE
   );`,
+  `ALTER TABLE task_tracker_accounts ADD COLUMN IF NOT EXISTS is_archived BOOLEAN NOT NULL DEFAULT FALSE;`,
   `CREATE INDEX IF NOT EXISTS idx_task_accounts_actor ON task_tracker_accounts(actor_id);`,
   `CREATE INDEX IF NOT EXISTS idx_task_accounts_profile ON task_tracker_accounts(profile_id);`,
 

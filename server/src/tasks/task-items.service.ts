@@ -46,7 +46,8 @@ export class TaskItemsService {
     towerElement?: string;
     search?: string;
   }): Promise<TaskView[]> {
-    const accounts = await this.accounts.listAccounts();
+    // Include archived accounts so historical tasks keep full performer name/avatar (HPB-16)
+    const accounts = await this.accounts.listAccounts(true);
     const accountById = new Map(accounts.map((a) => [a.id, a]));
 
     let baseTasks: Array<Omit<TaskView, 'performers' | 'links' | 'commentsCount'>>;
@@ -186,6 +187,17 @@ export class TaskItemsService {
     const mediaAttachments = normalizeMediaAttachments(dto.mediaAttachments);
     const tags = Array.from(new Set((dto.tags ?? []).map((t) => t.trim()).filter(Boolean)));
     const resolvedPerformers = await this.accounts.resolvePerformerInputs(dto.performers ?? []);
+    let resolvedReporterAccountId: string | null = null;
+    if (dto.reporterAccountId?.trim()) {
+      try {
+        const reporter = await this.accounts.resolveAccount(dto.reporterAccountId.trim());
+        resolvedReporterAccountId = reporter.id;
+      } catch {
+        throw new BadRequestException(
+          `Unknown reporterAccountId '${dto.reporterAccountId}'. Pass a valid task account id (acc-task-*) or canonical actorId (actor-*).`,
+        );
+      }
+    }
 
     if (!this.ctx.db.isAvailable) {
       this.ctx.mem.tasks.set(id, {
@@ -197,7 +209,7 @@ export class TaskItemsService {
         status,
         priority: dto.priority ?? 'MEDIUM',
         taskKind: dto.taskKind ?? 'TASK',
-        reporterAccountId: dto.reporterAccountId ?? null,
+        reporterAccountId: resolvedReporterAccountId,
         todoItems,
         tags,
         mediaAttachments,
@@ -234,7 +246,7 @@ export class TaskItemsService {
             status,
             dto.priority ?? 'MEDIUM',
             dto.taskKind ?? 'TASK',
-            dto.reporterAccountId ?? null,
+            resolvedReporterAccountId,
             JSON.stringify(todoItems),
             JSON.stringify(tags),
             JSON.stringify(mediaAttachments),
@@ -259,7 +271,7 @@ export class TaskItemsService {
     await this.ctx.recordActivity({
       taskId: id,
       boardId: board.id,
-      actorAccountId: dto.reporterAccountId ?? resolvedPerformers[0]?.accountId ?? null,
+      actorAccountId: resolvedReporterAccountId ?? resolvedPerformers[0]?.accountId ?? null,
       eventType: 'TASK_CREATED',
       summary: `Создана задача ${taskKey}: ${dto.title.trim()}`,
       payload: { status, priority: dto.priority ?? 'MEDIUM' },

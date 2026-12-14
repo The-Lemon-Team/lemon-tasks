@@ -36,13 +36,29 @@ export class TaskAccountsService {
     try {
       const heroes = await this.heroesClient.listHeroes();
       const nowIso = new Date().toISOString();
+      const activeActorIds = new Set<string>();
       for (const hero of heroes) {
+        activeActorIds.add(hero.id);
         const mapped = mapHeroDtoToTaskAccount(hero);
         if (!this.ctx.db.isAvailable) {
           this.upsertMemoryHeroAccount(mapped, nowIso);
         } else {
           await this.upsertDbHeroAccount(mapped);
         }
+      }
+      // Mark hero accounts absent from active Lemon Heroes list as archived (HPB-16)
+      if (activeActorIds.size > 0 && this.ctx.db.isAvailable) {
+        await this.ctx.db.query(
+          `UPDATE task_tracker_accounts
+           SET is_archived = CASE
+             WHEN actor_id = ANY($1::text[]) THEN FALSE
+             WHEN actor_id LIKE 'actor-%' AND actor_id <> 'actor-master-ai' THEN TRUE
+             ELSE is_archived
+           END,
+           updated_at = NOW()
+           WHERE actor_id IS NOT NULL`,
+          [Array.from(activeActorIds)],
+        );
       }
       this.lastHeroSyncAt = Date.now();
     } catch (err) {
@@ -108,27 +124,29 @@ export class TaskAccountsService {
     );
   }
 
-  async readAccountsFromStore(): Promise<TaskTrackerAccountView[]> {
+  async readAccountsFromStore(includeArchived = false): Promise<TaskTrackerAccountView[]> {
     if (!this.ctx.db.isAvailable) {
       return Array.from(this.ctx.mem.accounts.values()).sort((a, b) =>
         a.displayName.localeCompare(b.displayName, 'ru'),
       );
     }
     const res = await this.ctx.db.query(
-      `SELECT * FROM task_tracker_accounts ORDER BY display_name ASC`,
+      includeArchived
+        ? `SELECT * FROM task_tracker_accounts ORDER BY display_name ASC`
+        : `SELECT * FROM task_tracker_accounts WHERE COALESCE(is_archived, FALSE) = FALSE ORDER BY display_name ASC`,
     );
     return res.rows.map(mapAccountRow);
   }
 
-  async listAccounts(): Promise<TaskTrackerAccountView[]> {
+  async listAccounts(includeArchived = false): Promise<TaskTrackerAccountView[]> {
     if (process.env.LEMON_HEROES_SYNC !== 'false') {
-      return this.syncHeroesFromSdk(false);
+      await this.syncHeroesFromSdk(false);
     }
-    return this.readAccountsFromStore();
+    return this.readAccountsFromStore(includeArchived);
   }
 
   async resolveAccount(idOrActorOrHandle: string): Promise<TaskTrackerAccountView> {
-    const accounts = await this.listAccounts();
+    const accounts = await this.listAccounts(true);
     const key = idOrActorOrHandle.trim().toLowerCase();
     const found = accounts.find(
       (a) =>
