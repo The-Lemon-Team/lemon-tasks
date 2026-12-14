@@ -253,7 +253,7 @@ export function resolveHeroProfile(params: {
     quote: seed?.quote ?? null,
     engineeringRole: seed?.engineeringRole ?? account?.roleLabel ?? null,
     affinities: (seed?.affinities ?? []).slice(0, 4),
-    traits: seed?.traits ?? null,
+    traits: (seed as { traits?: HeroProfileCardData['traits'] } | undefined)?.traits ?? null,
   };
 }
 
