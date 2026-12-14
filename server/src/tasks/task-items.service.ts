@@ -582,19 +582,122 @@ export class TaskItemsService {
     const task = await this.getTask(taskId);
     const now = new Date().toISOString();
     let found = false;
+    let toggledItem: TaskDetailView['todoItems'][number] | null = null;
+    let becameDone = false;
     const nextTodos = task.todoItems.map((item) => {
       if (item.id !== todoId) return item;
       found = true;
       const nextDone = !item.completed;
-      return {
+      becameDone = nextDone;
+      toggledItem = {
         ...item,
         completed: nextDone,
         completedBy: nextDone ? completedBy || 'manual' : null,
         completedAt: nextDone ? now : null,
       };
+      return toggledItem;
     });
     if (!found) throw new NotFoundException(`Todo item '${todoId}' not found on task ${task.key}`);
-    return this.updateTask(task.id, { todoItems: nextTodos });
+    const updated = await this.updateTask(task.id, { todoItems: nextTodos });
+
+    // HPB-20: when a rewarded todo transitions false -> true, settle partial payout in lemon-economy (idempotent)
+    if (becameDone && toggledItem && Array.isArray((toggledItem as any).rewards) && (toggledItem as any).rewards.length > 0) {
+      await this.dispatchTodoRewardPayout(updated, toggledItem, completedBy).catch(() => {});
+    }
+
+    return updated;
+  }
+
+  private async dispatchTodoRewardPayout(
+    task: TaskDetailView,
+    todo: TaskDetailView['todoItems'][number],
+    completedBy?: string,
+  ): Promise<void> {
+    const rewards = (todo.rewards ?? []).filter((r) => Number(r?.amount) > 0 && String(r?.currency || '').trim());
+    if (rewards.length === 0) return;
+
+    const cleanCompletedBy = String(completedBy ?? '').trim();
+    const performerActor =
+      (cleanCompletedBy.startsWith('actor-') ? cleanCompletedBy : null) ||
+      task.performers.find((p) => p.actorId && p.actorId.startsWith('actor-'))?.actorId ||
+      null;
+    if (!performerActor) return;
+
+    const economyBase = (process.env.LEMON_ECONOMY_API_URL || 'http://127.0.0.1:3020/api').replace(/\/+$/, '');
+    const toAccountId = `acc:char:${performerActor}`;
+
+    // Try matching an existing SpaceTask in lemon-economy by stepId or task key prefix
+    try {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 3000);
+      const listRes = await fetch(`${economyBase}/space/tasks`, { signal: ctrl.signal });
+      clearTimeout(t);
+      if (listRes.ok) {
+        const spaceTasks = (await listRes.json()) as Array<{
+          id: string;
+          title?: string;
+          steps?: Array<{ stepId?: string }>;
+        }>;
+        const matched = spaceTasks.find(
+          (st) =>
+            Array.isArray(st.steps) &&
+            st.steps.some((s) => s.stepId === todo.id) &&
+            (!st.title || st.title.includes(task.key)),
+        );
+        if (matched) {
+          const ctrl2 = new AbortController();
+          const t2 = setTimeout(() => ctrl2.abort(), 4000);
+          await fetch(`${economyBase}/space/tasks/${encodeURIComponent(matched.id)}/payouts`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              todoId: todo.id,
+              toAccountId,
+              markTodoDone: true,
+              markTaskCompleted: false,
+              reason: `${task.key} · Частичный todo: ${todo.title}`,
+            }),
+            signal: ctrl2.signal,
+          });
+          clearTimeout(t2);
+          return;
+        }
+      }
+    } catch {
+      // Fall through to direct idempotent transaction below
+    }
+
+    // Fallback: direct idempotent MINT/REWARD transaction per currency so Space auto-XP fires reliably
+    for (const r of rewards) {
+      const currency = String(r.currency).trim().toUpperCase();
+      const amount = Math.floor(Number(r.amount));
+      if (!currency || amount <= 0) continue;
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 4000);
+      try {
+        await fetch(`${economyBase}/economy/transactions`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            kind: 'MINT',
+            currency,
+            amount,
+            fromAccountId: 'acc:system:mint',
+            toAccountId,
+            towerElement: task.towerElement ?? 'GENESIS',
+            taskId: task.key,
+            todoId: todo.id,
+            projectSlug: 'lemon-tasks',
+            issuer: 'lemon-tasks-todo',
+            reason: `${task.key} · Частичный todo: ${todo.title}`,
+            idempotencyKey: `tasks-todo:${task.id}:${todo.id}:${currency}`,
+          }),
+          signal: ctrl.signal,
+        });
+      } finally {
+        clearTimeout(t);
+      }
+    }
   }
 
   async linkTasks(taskId: string, dto: CreateTaskLinkDto): Promise<TaskLinkView> {

@@ -106,7 +106,7 @@ export class TaskAccountsService {
        ON CONFLICT (id) DO UPDATE SET
          avatar_icon = COALESCE(NULLIF(EXCLUDED.avatar_icon, ''), task_tracker_accounts.avatar_icon),
          avatar_image_url = COALESCE(NULLIF(EXCLUDED.avatar_image_url, ''), task_tracker_accounts.avatar_image_url),
-         tower_element = COALESCE(task_tracker_accounts.tower_element, EXCLUDED.tower_element),
+         tower_element = COALESCE(EXCLUDED.tower_element, task_tracker_accounts.tower_element),
          role_label = COALESCE(NULLIF(task_tracker_accounts.role_label, ''), EXCLUDED.role_label)`,
       [
         mapped.id,
