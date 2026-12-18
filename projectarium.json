@@ -1,0 +1,116 @@
+{
+  "$schema": "https://raw.githubusercontent.com/The-Lemon-Team/lemon-projectarium/master/schemas/projectarium.schema.json",
+  "projectId": "stand-lemon-tasks-mx63trbo",
+  "projectName": "Lemon Tasks",
+  "projectSlug": "lemon-tasks",
+  "neuronWorkspace": "workspace.lemon-tasks",
+  "projectToken": "proj_lemon-tasks_2gjxqu",
+  "ports": {
+    "web": 4230,
+    "api": 3030,
+    "mcp": 4330,
+    "db": 5444
+  },
+  "environment": "production",
+  "networkMode": "lan",
+  "cluster": {
+    "projectariumUrl": "http://192.168.1.100:3200",
+    "projectariumCockpit": "http://192.168.1.100:4205",
+    "registerEndpoint": "http://192.168.1.100:3200/api/projectarium/register",
+    "poolEndpoint": "http://192.168.1.100:3200/api/projectarium/pool",
+    "portShieldStatus": "PROTECTED",
+    "collisionFreeVerified": true
+  },
+  "environments": {
+    "local": {
+      "host": "localhost",
+      "web": "http://localhost:4230",
+      "api": "http://localhost:3030/api",
+      "swagger": "http://localhost:3030/api/docs",
+      "mcp": "http://localhost:4330/mcp",
+      "db": "postgresql://localhost:5444/lemon_tasks_db"
+    },
+    "lan": {
+      "host": "192.168.1.100",
+      "web": "http://192.168.1.100:4230",
+      "api": "http://192.168.1.100:3030/api",
+      "swagger": "http://192.168.1.100:3030/api/docs",
+      "mcp": "http://192.168.1.100:4330/mcp",
+      "db": "postgresql://192.168.1.100:5444/lemon_tasks_db"
+    },
+    "tailscale": {
+      "host": "100.72.50.18",
+      "web": "http://100.72.50.18:4230",
+      "api": "http://100.72.50.18:3030/api",
+      "swagger": "http://100.72.50.18:3030/api/docs",
+      "mcp": "http://100.72.50.18:4330/mcp",
+      "db": "postgresql://100.72.50.18:5444/lemon_tasks_db"
+    }
+  },
+  "apps": [
+    {
+      "id": "app-lemon-tasks-mx63trbo",
+      "appName": "Lemon Tasks API",
+      "port": 3030,
+      "healthUrl": "http://host.docker.internal:3030/api/health",
+      "devUrl": "http://localhost:3030/api",
+      "framework": "NestJS + PostgreSQL 15 + Seasons/Media/Core Neurons",
+      "role": "api",
+      "status": "ONLINE",
+      "description": "Standalone Task Tracker API: Kanban Boards, Task Links, Comments, Hero Diaries & Seasons Sync"
+    },
+    {
+      "id": "app-lemon-tasks-mx63tro7",
+      "appName": "Lemon Tasks Web UI",
+      "port": 4230,
+      "healthUrl": "http://host.docker.internal:4230/",
+      "devUrl": "http://localhost:4230",
+      "framework": "Angular 18 Standalone + Tailwind CSS + @lemon/tasks-ui",
+      "role": "web",
+      "status": "ONLINE",
+      "description": "Kanban Boards, Seasons Feed Overview, Hero Accounts & Exportable @lemon/tasks-ui"
+    },
+    {
+      "id": "app-lemon-tasks-mx63ts6p",
+      "appName": "Lemon Tasks MCP",
+      "port": 4330,
+      "healthUrl": "http://host.docker.internal:4330/health",
+      "devUrl": "http://localhost:4330/mcp",
+      "framework": "Node.js Streamable HTTP MCP",
+      "role": "mcp",
+      "status": "ONLINE",
+      "description": "Lemon Tasks MCP Server (19 tools: boards, tasks, performers, comments, links, todos, diary)"
+    },
+    {
+      "id": "app-lemon-tasks-mx63tss6",
+      "appName": "Lemon Tasks DB",
+      "port": 5444,
+      "healthUrl": "postgresql://host.docker.internal:5444/lemon_tasks_db",
+      "devUrl": "postgresql://localhost:5444/lemon_tasks_db",
+      "framework": "PostgreSQL 15",
+      "role": "db",
+      "status": "ONLINE",
+      "description": "Standalone PostgreSQL database for boards, tasks, performers, links, comments and diary"
+    }
+  ],
+  "start": {
+    "api": "npm run start:server",
+    "web": "npm run start:web",
+    "mcp": "npm run mcp:http",
+    "register": "node scripts/register-projectarium.mjs"
+  },
+  "context": {
+    "domain": "Kanban Boards, Tower Task Tracking & Hero Diaries",
+    "stack": [
+      "Angular 18",
+      "NestJS",
+      "PostgreSQL 15",
+      "Tailwind CSS",
+      "@lemon/themes",
+      "MCP",
+      "Docker"
+    ],
+    "description": "Standalone task tracker service with MCP tools and Tower board sync."
+  },
+  "registeredAt": "2026-12-11T00:00:00.000Z"
+}
